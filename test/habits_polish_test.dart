@@ -29,6 +29,12 @@ class TestHabitsNotifier extends HabitsNotifier {
   Future<Habit> createHabit(
     String title, {
     String icon = 'check_circle',
+    int daysPerWeek = 7,
+    List<int>? scheduledDays,
+    bool reminderEnabled = false,
+    String? reminderTime,
+    int reminderRepeatCount = 1,
+    String? reminderUntil,
   }) async {
     final newHabit = Habit(
       id: 'habit-${_habits.length + 1}',
@@ -36,6 +42,12 @@ class TestHabitsNotifier extends HabitsNotifier {
       title: title.trim(),
       icon: icon,
       createdAt: DateTime.now(),
+      daysPerWeek: daysPerWeek,
+      scheduledDays: scheduledDays,
+      reminderEnabled: reminderEnabled,
+      reminderTime: reminderTime,
+      reminderRepeatCount: reminderRepeatCount,
+      reminderUntil: reminderUntil,
     );
     _habits = [..._habits, newHabit];
     state = AsyncData(_habits);
@@ -43,17 +55,36 @@ class TestHabitsNotifier extends HabitsNotifier {
   }
 
   @override
-  Future<Habit> editHabit(
+  Future<void> editHabit(
     String id, {
     required String title,
     required String icon,
+    int? daysPerWeek,
+    List<int>? scheduledDays,
+    bool? reminderEnabled,
+    String? reminderTime,
+    bool clearReminderTime = false,
+    int? reminderRepeatCount,
+    String? reminderUntil,
+    bool clearReminderUntil = false,
   }) async {
     final idx = _habits.indexWhere((h) => h.id == id);
     if (idx != -1) {
-      final updated = _habits[idx].copyWith(title: title.trim(), icon: icon);
+      final updated = _habits[idx].copyWith(
+        title: title.trim(),
+        icon: icon,
+        daysPerWeek: daysPerWeek,
+        scheduledDays: scheduledDays,
+        reminderEnabled: reminderEnabled,
+        reminderTime: reminderTime,
+        clearReminderTime: clearReminderTime,
+        reminderRepeatCount: reminderRepeatCount,
+        reminderUntil: reminderUntil,
+        clearReminderUntil: clearReminderUntil,
+      );
       _habits = List<Habit>.from(_habits)..[idx] = updated;
       state = AsyncData(_habits);
-      return updated;
+      return;
     }
     throw Exception('Habit not found');
   }
@@ -85,12 +116,12 @@ class TestHabitLogsNotifier extends HabitLogsNotifier {
   }
 
   @override
-  Future<void> toggleToday(String habitId) async {
-    await toggleDate(habitId, AppDateUtils.today());
+  Future<void> toggleToday(String habitId, {String? note}) async {
+    await toggleDate(habitId, AppDateUtils.today(), note: note);
   }
 
   @override
-  Future<void> toggleDate(String habitId, DateTime date) async {
+  Future<void> toggleDate(String habitId, DateTime date, {String? note}) async {
     final dDate = AppDateUtils.dateOnly(date);
     final dToday = AppDateUtils.today();
     if (dDate.isAfter(dToday)) return;
@@ -107,6 +138,7 @@ class TestHabitLogsNotifier extends HabitLogsNotifier {
         userId: 'user-1',
         habitId: habitId,
         logDate: dDate,
+        note: note,
       );
       _logs = List<HabitLog>.from(_logs)..add(newLog);
     }
@@ -347,8 +379,13 @@ void main() {
       await tester.pumpWidget(createWidget(habits: [habit], logs: []));
       await tester.pumpAndSettle();
 
-      // Tap day 1 cell
+      // Scroll to matrix cell and tap day 1 cell
       const cellKey = Key('matrix_cell_h1_1');
+      await tester.scrollUntilVisible(
+        find.byKey(cellKey),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.byKey(cellKey), findsOneWidget);
       await tester.tap(find.byKey(cellKey));
       await tester.pumpAndSettle();
@@ -362,7 +399,12 @@ void main() {
       await tester.pumpAndSettle();
 
       // Close sheet
-      await tester.tap(find.byIcon(Icons.close));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DayLogSheet),
+          matching: find.byIcon(Icons.close),
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Heatmap and Reality Report now show 1 completion
@@ -405,7 +447,7 @@ void main() {
 
         // Verify no overflow in Overview
         expect(tester.takeException(), isNull);
-        expect(find.text('Daily Habits'), findsOneWidget);
+        expect(find.text('Your habits'), findsOneWidget);
         expect(find.text('Monthly Consistency Heatmap'), findsOneWidget);
         expect(find.text('Reality Report'), findsOneWidget);
 
@@ -440,7 +482,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('Daily Habits'), findsOneWidget);
+        expect(find.text('Your habits'), findsOneWidget);
         expect(find.text('Monthly Consistency Heatmap'), findsOneWidget);
         expect(find.text('Reality Report'), findsOneWidget);
 

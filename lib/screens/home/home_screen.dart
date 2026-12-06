@@ -7,10 +7,8 @@ import '../../core/constants/theme.dart';
 import '../../core/services/rollover_service.dart';
 import '../../core/utils/responsive.dart';
 import '../../providers/home_providers.dart';
-import '../../widgets/profile/profile_avatar.dart';
-import '../../widgets/profile/profile_menu.dart';
+import '../../widgets/layout/app_page_header.dart';
 import '../../widgets/responsive/page_container.dart';
-import '../../widgets/responsive/page_top_bar.dart';
 import 'widgets/academic_radar_slot.dart';
 import 'widgets/kill_idle_widget.dart';
 import 'widgets/todays_tasks_card.dart';
@@ -96,27 +94,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     const rightColumnWidgets = [AcademicRadarSlot()];
 
     return Scaffold(
-      appBar: PageTopBar(
-        title: const Text('Home'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 20),
-            tooltip: 'Refresh & Check Rollover',
-            onPressed: _handleRefresh,
-          ),
-          const SizedBox(width: 4),
-          Padding(
-            padding: const EdgeInsets.only(right: 4.0),
-            child: Center(
-              child: ProfileAvatar(
-                key: const Key('home_profile_avatar_button'),
-                size: 36,
-                tooltip: 'Profile and appearance',
-                onTap: () => ProfileMenu.show(context),
-              ),
-            ),
-          ),
-        ],
+      appBar: AppPageHeader(
+        title: 'Home',
+        onRefresh: _handleRefresh,
+        avatarKey: const Key('home_profile_avatar_button'),
       ),
       body: SafeArea(
         child: RefreshIndicator(

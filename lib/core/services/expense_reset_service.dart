@@ -5,7 +5,9 @@ import 'package:uuid/uuid.dart';
 
 import '../../models/expense_month_summary.dart';
 import '../../models/expense_settings.dart';
+import '../../models/expense_transaction.dart';
 import '../utils/app_log.dart';
+import '../utils/credit_math.dart';
 import '../utils/date_utils.dart';
 
 const _uuid = Uuid();
@@ -159,66 +161,106 @@ class ExpenseResetService {
       // 3. Multi-month loop: from lastResetMonth up to (excluding) currentMonth
       String iteratingMonth = lastResetMonth;
       double accumulatedSavings = 0.0;
+      double carriedDeficit = 0.0;
 
-      while (AppDateUtils.isMonthBefore(iteratingMonth, currentMonth)) {
-        final startDt = AppDateUtils.parseMonthKey(iteratingMonth);
-        final nextMonthKey = AppDateUtils.nextMonthKey(iteratingMonth);
-        final nextStartDt = AppDateUtils.parseMonthKey(nextMonthKey);
-
-        // Fetch all transactions for iteratingMonth
-        final txRes = await client
-            .from('expense_transactions')
-            .select()
+      // Check if previous month before lastResetMonth had a negative remainder (deficit)
+      final prevToReset = AppDateUtils.prevMonthKey(lastResetMonth);
+      try {
+        final prevSummaryRes = await client
+            .from('expense_month_summaries')
+            .select('remainder')
             .eq('user_id', user.id)
-            .gte('tx_date', startDt.toUtc().toIso8601String())
-            .lt('tx_date', nextStartDt.toUtc().toIso8601String());
-
-        final txList = (txRes as List<dynamic>).cast<Map<String, dynamic>>();
-
-        double spentSum = 0.0;
-        double receivedSum = 0.0;
-        double savedSum = 0.0;
-
-        for (final row in txList) {
-          final type = row['tx_type'] as String?;
-          final amt = (row['amount'] as num?)?.toDouble() ?? 0.0;
-          if (type == 'spent') {
-            spentSum += amt;
-          } else if (type == 'received') {
-            receivedSum += amt;
-          } else if (type == 'saved') {
-            savedSum += amt;
+            .eq('month', prevToReset)
+            .maybeSingle();
+        if (prevSummaryRes != null) {
+          final rem = (prevSummaryRes['remainder'] as num?)?.toDouble() ?? 0.0;
+          if (rem < 0) {
+            carriedDeficit = -rem;
           }
         }
+      } catch (_) {}
 
-        final close = computeMonthClose(
-          allowance: settings.monthlyAllowance,
-          received: receivedSum,
-          spent: spentSum,
-          saved: savedSum,
-        );
+        // Fetch all transactions up to end of last closed month for accurate
+        // credit carry-in as well as iteratingMonth debit/credit totals.
+        final allTxRes = await client
+            .from('expense_transactions')
+            .select()
+            .eq('user_id', user.id);
 
-        // Upsert idempotent snapshot for this closed month
-        final summary = ExpenseMonthSummary(
-          id: _uuid.v4(),
-          userId: user.id,
-          month: iteratingMonth,
-          allowance: close.allowance,
-          received: close.received,
-          spent: close.spent,
-          saved: close.saved,
-          remainder: close.remainder,
-          carriedToSavings: close.carriedToSavings,
-          closedAt: DateTime.now(),
-        );
+        final allTxs = (allTxRes as List<dynamic>)
+            .cast<Map<String, dynamic>>()
+            .map(ExpenseTransaction.fromJson)
+            .toList();
 
-        await client
-            .from('expense_month_summaries')
-            .upsert(summary.toJson(), onConflict: 'user_id,month');
+        while (AppDateUtils.isMonthBefore(iteratingMonth, currentMonth)) {
+          final monthTxs = allTxs.where(
+            (t) => AppDateUtils.monthKey(t.txDate.toLocal()) == iteratingMonth,
+          );
 
-        accumulatedSavings += close.carriedToSavings;
-        iteratingMonth = nextMonthKey;
-      }
+          // Debit wallet outflow = spentDebit + creditRepaid
+          double spentDebitSum = 0.0;
+          double creditRepaidSum = 0.0;
+          double receivedSum = 0.0;
+          double savedSum = 0.0;
+
+          for (final tx in monthTxs) {
+            if (tx.txType == 'spent' && tx.isDebit) {
+              spentDebitSum += tx.amount;
+            } else if (tx.isCreditPayment) {
+              creditRepaidSum += tx.amount;
+            } else if (tx.txType == 'received') {
+              receivedSum += tx.amount;
+            } else if (tx.txType == 'saved') {
+              savedSum += tx.amount;
+            }
+          }
+
+          final debitOutflow = spentDebitSum + creditRepaidSum;
+          final effectiveAllowance = settings.monthlyAllowance - carriedDeficit;
+
+          final close = computeMonthClose(
+            allowance: effectiveAllowance,
+            received: receivedSum,
+            spent: debitOutflow,
+            saved: savedSum,
+          );
+
+          if (close.remainder < 0) {
+            carriedDeficit = -close.remainder;
+          } else {
+            carriedDeficit = 0.0;
+          }
+
+          // Compute credit stats snapshot for the closing month
+          final creditStats = CreditMath.computeMonthStats(
+            allTxs,
+            iteratingMonth,
+          );
+
+          // Upsert idempotent snapshot for this closed month
+          final summary = ExpenseMonthSummary(
+            id: _uuid.v4(),
+            userId: user.id,
+            month: iteratingMonth,
+            allowance: close.allowance,
+            received: close.received,
+            spent: close.spent,
+            saved: close.saved,
+            remainder: close.remainder,
+            carriedToSavings: close.carriedToSavings,
+            creditTaken: creditStats.creditTaken,
+            creditRepaid: creditStats.creditRepaid,
+            creditOwedEnd: creditStats.outstanding,
+            closedAt: DateTime.now(),
+          );
+
+          await client
+              .from('expense_month_summaries')
+              .upsert(summary.toJson(), onConflict: 'user_id,month');
+
+          accumulatedSavings += close.carriedToSavings;
+          iteratingMonth = AppDateUtils.nextMonthKey(iteratingMonth);
+        }
 
       // 4. Update last_reset_month and total_savings in a SINGLE atomic operation
       final newTotalSavings = settings.totalSavings + accumulatedSavings;

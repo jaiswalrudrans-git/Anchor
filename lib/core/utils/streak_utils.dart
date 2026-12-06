@@ -92,30 +92,217 @@ class StreakUtils {
 
   /// Calculates the current consecutive streak (in days).
   /// - Consecutive days ending today if today is logged;
-  /// - Otherwise ending yesterday if yesterday is logged (an unlogged today does not zero the streak until the day is over);
-  /// - If neither today nor yesterday is logged, streak is 0.
-  static int currentStreak(Set<DateTime> logged, DateTime today) {
+  /// - Otherwise ending on the most recent scheduled day if logged (an unlogged today does not zero the streak until the day is over);
+  /// - If neither today nor the previous scheduled day is logged, streak is 0.
+  /// - Respects [scheduledDays] (1=Mon..7=Sun). Unscheduled days neither break nor advance streaks.
+  static int currentStreak(
+    Set<DateTime> logged,
+    DateTime today, {
+    List<int>? scheduledDays,
+  }) {
     if (logged.isEmpty) return 0;
 
     final normalizedSet = logged.map(AppDateUtils.dateOnly).toSet();
     final dToday = AppDateUtils.dateOnly(today);
-    final dYesterday = dToday.subtract(const Duration(days: 1));
 
-    DateTime cursor;
-    if (normalizedSet.contains(dToday)) {
-      cursor = dToday;
-    } else if (normalizedSet.contains(dYesterday)) {
-      cursor = dYesterday;
+    bool isScheduled(DateTime d) =>
+        scheduledDays == null ||
+        scheduledDays.isEmpty ||
+        scheduledDays.contains(d.weekday);
+
+    if (scheduledDays == null || scheduledDays.isEmpty) {
+      final dYesterday = dToday.subtract(const Duration(days: 1));
+      DateTime cursor;
+      if (normalizedSet.contains(dToday)) {
+        cursor = dToday;
+      } else if (normalizedSet.contains(dYesterday)) {
+        cursor = dYesterday;
+      } else {
+        return 0;
+      }
+
+      int streak = 0;
+      while (normalizedSet.contains(cursor)) {
+        streak++;
+        cursor = cursor.subtract(const Duration(days: 1));
+      }
+      return streak;
+    }
+
+    DateTime? cursor;
+    if (isScheduled(dToday)) {
+      if (normalizedSet.contains(dToday)) {
+        cursor = dToday;
+      } else {
+        DateTime check = dToday.subtract(const Duration(days: 1));
+        while (!isScheduled(check)) {
+          check = check.subtract(const Duration(days: 1));
+        }
+        if (normalizedSet.contains(check)) {
+          cursor = check;
+        } else {
+          return 0;
+        }
+      }
     } else {
-      return 0;
+      DateTime check = dToday.subtract(const Duration(days: 1));
+      while (!isScheduled(check)) {
+        check = check.subtract(const Duration(days: 1));
+      }
+      if (normalizedSet.contains(check)) {
+        cursor = check;
+      } else {
+        return 0;
+      }
     }
 
     int streak = 0;
-    while (normalizedSet.contains(cursor)) {
+    while (cursor != null && normalizedSet.contains(cursor)) {
       streak++;
-      cursor = cursor.subtract(const Duration(days: 1));
+      DateTime next = cursor.subtract(const Duration(days: 1));
+      while (!isScheduled(next)) {
+        next = next.subtract(const Duration(days: 1));
+      }
+      cursor = next;
     }
+
     return streak;
+  }
+
+  /// Calculates the best (longest) streak across history.
+  static int bestStreak(
+    Set<DateTime> logged,
+    DateTime today, {
+    DateTime? createdDate,
+    List<int>? scheduledDays,
+  }) {
+    if (logged.isEmpty) return 0;
+    final normalizedSet = logged.map(AppDateUtils.dateOnly).toSet();
+    final dToday = AppDateUtils.dateOnly(today);
+
+    bool isScheduled(DateTime d) =>
+        scheduledDays == null ||
+        scheduledDays.isEmpty ||
+        scheduledDays.contains(d.weekday);
+
+    DateTime earliest = dToday;
+    if (createdDate != null) {
+      final dCreated = AppDateUtils.dateOnly(createdDate);
+      if (dCreated.isBefore(earliest)) earliest = dCreated;
+    }
+    for (final l in normalizedSet) {
+      if (l.isBefore(earliest)) earliest = l;
+    }
+
+    int current = 0;
+    int maxStreak = 0;
+    DateTime cursor = earliest;
+
+    while (!cursor.isAfter(dToday)) {
+      if (isScheduled(cursor)) {
+        if (normalizedSet.contains(cursor)) {
+          current++;
+          if (current > maxStreak) maxStreak = current;
+        } else {
+          if (cursor == dToday) {
+            // End of range; unlogged today doesn't wipe running best
+          } else {
+            current = 0;
+          }
+        }
+      }
+      cursor = cursor.add(const Duration(days: 1));
+    }
+
+    final cur = currentStreak(logged, today, scheduledDays: scheduledDays);
+    if (cur > maxStreak) maxStreak = cur;
+
+    return maxStreak;
+  }
+
+  /// Calculates "This month" completed, target (scheduled days elapsed), and completion percent.
+  static ({int completed, int target, int percent}) thisMonthStats({
+    required Set<DateTime> logged,
+    required DateTime today,
+    DateTime? createdDate,
+    List<int>? scheduledDays,
+  }) {
+    final dToday = AppDateUtils.dateOnly(today);
+    final monthStart = DateTime(dToday.year, dToday.month, 1);
+    final effectiveStart = createdDate != null
+        ? (AppDateUtils.dateOnly(createdDate).isAfter(monthStart)
+            ? AppDateUtils.dateOnly(createdDate)
+            : monthStart)
+        : monthStart;
+
+    if (effectiveStart.isAfter(dToday)) {
+      return (completed: 0, target: 0, percent: 0);
+    }
+
+    final normalizedSet = logged.map(AppDateUtils.dateOnly).toSet();
+    bool isScheduled(DateTime d) =>
+        scheduledDays == null ||
+        scheduledDays.isEmpty ||
+        scheduledDays.contains(d.weekday);
+
+    int target = 0;
+    int completed = 0;
+    DateTime cursor = effectiveStart;
+
+    while (!cursor.isAfter(dToday)) {
+      if (isScheduled(cursor)) {
+        target++;
+        if (normalizedSet.contains(cursor)) {
+          completed++;
+        }
+      }
+      cursor = cursor.add(const Duration(days: 1));
+    }
+
+    final percent = target > 0 ? ((completed / target) * 100).round() : 0;
+    return (completed: completed, target: target, percent: percent);
+  }
+
+  /// Calculates completion percentage for the last N calendar days.
+  static int completionPercentageForDays({
+    required Set<DateTime> logged,
+    required DateTime today,
+    required int days,
+    DateTime? createdDate,
+    List<int>? scheduledDays,
+  }) {
+    if (days <= 0) return 0;
+    final dToday = AppDateUtils.dateOnly(today);
+    final windowStart = dToday.subtract(Duration(days: days - 1));
+    final effectiveStart = createdDate != null
+        ? (AppDateUtils.dateOnly(createdDate).isAfter(windowStart)
+            ? AppDateUtils.dateOnly(createdDate)
+            : windowStart)
+        : windowStart;
+
+    if (effectiveStart.isAfter(dToday)) return 0;
+
+    final normalizedSet = logged.map(AppDateUtils.dateOnly).toSet();
+    bool isScheduled(DateTime d) =>
+        scheduledDays == null ||
+        scheduledDays.isEmpty ||
+        scheduledDays.contains(d.weekday);
+
+    int target = 0;
+    int completed = 0;
+    DateTime cursor = effectiveStart;
+
+    while (!cursor.isAfter(dToday)) {
+      if (isScheduled(cursor)) {
+        target++;
+        if (normalizedSet.contains(cursor)) {
+          completed++;
+        }
+      }
+      cursor = cursor.add(const Duration(days: 1));
+    }
+
+    return target > 0 ? ((completed / target) * 100).round() : 0;
   }
 
   /// Calculates the number of missed days in [start, end] on or after [createdDate].

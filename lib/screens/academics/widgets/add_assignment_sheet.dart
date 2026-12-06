@@ -29,6 +29,8 @@ class _AddAssignmentSheetState extends ConsumerState<AddAssignmentSheet> {
   final _titleController = TextEditingController();
   late DateTime _dueDate;
   String? _selectedSubjectId;
+  DateTime? _extraRemindAt;
+  String? _extraReminderError;
   bool _isSubmitting = false;
 
   @override
@@ -47,6 +49,10 @@ class _AddAssignmentSheetState extends ConsumerState<AddAssignmentSheet> {
   Future<void> _submit() async {
     final title = _titleController.text.trim();
     if (title.isEmpty || _isSubmitting) return;
+    if (_extraRemindAt != null && !_extraRemindAt!.isAfter(DateTime.now())) {
+      setState(() => _extraReminderError = 'Pick a future time');
+      return;
+    }
 
     setState(() => _isSubmitting = true);
 
@@ -58,6 +64,7 @@ class _AddAssignmentSheetState extends ConsumerState<AddAssignmentSheet> {
             itemType: 'assignment',
             dueDate: _dueDate,
             subjectId: _selectedSubjectId,
+            remindAt: _extraRemindAt,
           );
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -114,6 +121,15 @@ class _AddAssignmentSheetState extends ConsumerState<AddAssignmentSheet> {
             onDateChanged: (d) => setState(() => _dueDate = d),
             selectedSubjectId: _selectedSubjectId,
             onSubjectChanged: (s) => setState(() => _selectedSubjectId = s),
+            extraRemindAt: _extraRemindAt,
+            onExtraRemindAtChanged: (dt) => setState(() {
+              _extraRemindAt = dt;
+              _extraReminderError =
+                  dt != null && !dt.isAfter(DateTime.now())
+                      ? 'Pick a future time'
+                      : null;
+            }),
+            extraReminderError: _extraReminderError,
             onSubmit: _submit,
           ),
           const SizedBox(height: 24),

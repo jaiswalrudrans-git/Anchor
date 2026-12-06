@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:anchor/core/services/expense_reset_service.dart';
 import 'package:anchor/core/utils/date_utils.dart';
+import 'package:anchor/core/utils/expense_utils.dart';
 
 void main() {
   group('MonthClose Pure Calculation Tests', () {
@@ -174,6 +175,62 @@ void main() {
       }
       expect(secondPassAccumulated, 0.0);
       expect(totalSavings, 15500.0);
+    });
+
+    test('Deficit rollover across months reduces subsequent effective allowance', () {
+      // Month 1: base allowance 500, spent 1000 -> remainder = -500
+      final close1 = ExpenseResetService.computeMonthClose(
+        allowance: 500.0,
+        received: 0.0,
+        spent: 1000.0,
+        saved: 0.0,
+      );
+      expect(close1.remainder, -500.0);
+      expect(close1.carriedToSavings, 0.0);
+
+      // Carried deficit into Month 2 = 500
+      final deficitMonth2 = -close1.remainder;
+      final effectiveAllowanceMonth2 = 500.0 - deficitMonth2; // 0.0
+      expect(effectiveAllowanceMonth2, 0.0);
+
+      // Month 2: receives 600, spends 200
+      final close2 = ExpenseResetService.computeMonthClose(
+        allowance: effectiveAllowanceMonth2,
+        received: 600.0,
+        spent: 200.0,
+        saved: 0.0,
+      );
+      // Remainder = (0 + 600) - (200 + 0) = 400
+      expect(close2.remainder, 400.0);
+      expect(close2.carriedToSavings, 400.0);
+    });
+  });
+
+  group('Dynamic Pool & Safe Spend Pace Logic Tests', () {
+    test('Dynamic pool expands correctly with additional received income', () {
+      const baseAllowance = 500.0;
+      const receivedIncome = 600.0;
+      const totalPool = baseAllowance + receivedIncome; // 1100.0
+      const spent = 1075.0;
+      const saved = 0.0;
+
+      const remaining = totalPool - (spent + saved);
+      expect(totalPool, 1100.0);
+      expect(remaining, 25.0);
+
+      // Spending tone should be based on totalPool (1075 / 1100 = 97.7% -> warning, NOT danger)
+      expect(getSpendingTone(spent, totalPool), SpendingTone.warning);
+    });
+
+    test('Daily safe spend calculates accurately and zeroes out when over budget', () {
+      const remainingBalance = 600.0;
+      const daysLeft = 6;
+      const dailyPace = remainingBalance / daysLeft;
+      expect(dailyPace, 100.0);
+
+      const overBudgetBalance = -50.0;
+      const overBudgetPace = overBudgetBalance <= 0 ? 0.0 : overBudgetBalance / daysLeft;
+      expect(overBudgetPace, 0.0);
     });
   });
 }

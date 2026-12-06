@@ -17,7 +17,11 @@ class TestTodosNotifier extends TodosNotifier {
   Future<List<Todo>> build() async => _initial;
 
   @override
-  Future<Todo?> addTodo(String title, DateTime date) async {
+  Future<Todo?> addTodo(
+    String title,
+    DateTime date, {
+    String? remindTime,
+  }) async {
     final item = Todo(
       id: 'test-${DateTime.now().millisecondsSinceEpoch}',
       userId: 'test-user',
@@ -26,6 +30,7 @@ class TestTodosNotifier extends TodosNotifier {
       isCompleted: false,
       rolloverCount: 0,
       createdAt: DateTime.now(),
+      remindTime: remindTime,
     );
     final prev = state.value ?? [];
     state = AsyncData([...prev, item]);

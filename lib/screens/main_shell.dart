@@ -1,11 +1,15 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/constants/dimens.dart';
 import '../core/constants/theme.dart';
 import '../core/services/exam_cleanup_service.dart';
 import '../core/services/expense_reset_service.dart';
+import '../core/services/notification_service.dart';
 import '../core/services/rollover_service.dart';
 import '../core/utils/app_log.dart';
 import '../core/utils/responsive.dart';
@@ -13,10 +17,15 @@ import '../providers/academics_providers.dart';
 import '../providers/expenses_providers.dart';
 import '../providers/habits_providers.dart';
 import '../providers/home_providers.dart';
+import '../providers/notification_providers.dart';
 import '../providers/sidebar_provider.dart';
+import '../services/deep_link_service.dart';
+import '../services/notification_router.dart';
+import '../services/widget_sync_service.dart';
 import '../widgets/navigation/floating_dock.dart';
 import '../widgets/navigation/quick_add_button.dart';
 import '../widgets/navigation/side_nav.dart';
+import '../widgets/notifications/notification_permission_sheet.dart';
 import '../widgets/quick_add/quick_add_sheet.dart';
 import 'academics/academics_screen.dart';
 import 'expenses/expenses_screen.dart';
@@ -87,21 +96,69 @@ class _MainShellState extends ConsumerState<MainShell>
   ];
 
   bool _isQuickAddOpen = false;
+  final DeepLinkService _deepLinkService = DeepLinkService();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _deepLinkService.init(contextGetter: () => context, ref: ref);
+
+    // Initialize notification response handling and cold-start check
+    final notifService = ref.read(notificationServiceProvider);
+    notifService.initialize(
+      onResponse: (response) async {
+        if (response.actionId == 'mark_done' || response.actionId == 'snooze') {
+          await NotificationService.handleActionResponse(response);
+          if (response.actionId == 'mark_done' && mounted) {
+            await ref.read(todosProvider.notifier).refreshTodos();
+            await ref.read(habitLogsProvider.notifier).refresh();
+            ref.read(notificationDebouncedSyncProvider)();
+          }
+          return;
+        }
+        NotificationRouter.handlePayload(
+          payload: response.payload,
+          contextGetter: () => context,
+          ref: ref,
+        );
+      },
+    );
+
+    notifService.getLaunchDetails().then((details) {
+      if (details != null &&
+          details.didNotificationLaunchApp &&
+          details.notificationResponse?.payload != null) {
+        NotificationRouter.handlePayload(
+          payload: details.notificationResponse!.payload,
+          contextGetter: () => context,
+          ref: ref,
+        );
+      }
+    });
 
     // Run rollover engine, past exam cleanup, and load sidebar state on launch
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _triggerBackgroundSync();
       ref.read(sidebarCollapsedProvider.notifier).init();
+      ref.read(widgetSyncServiceProvider).replayPendingOperations(ref);
+      ref.read(widgetSyncServiceProvider).syncNow(ref);
+
+      // Check notification permission flow and timezone synchronization
+      ref.read(notificationPermissionProvider.notifier).shouldShowPrePermissionSheet().then((shouldShow) {
+        if (shouldShow && mounted) {
+          NotificationPermissionSheet.show(context);
+        }
+      });
+      ref.read(notificationPermissionProvider.notifier).checkPermission();
+      ref.read(notificationServiceProvider).checkTimezoneChanged();
+      ref.read(notificationDebouncedSyncProvider)();
     });
   }
 
   @override
   void dispose() {
+    _deepLinkService.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -110,6 +167,13 @@ class _MainShellState extends ConsumerState<MainShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _triggerBackgroundSync();
+      ref.read(widgetSyncServiceProvider).replayPendingOperations(ref);
+      ref.read(widgetSyncServiceProvider).syncNow(ref);
+      ref.read(notificationPermissionProvider.notifier).checkPermission();
+      ref.read(notificationServiceProvider).checkTimezoneChanged();
+      ref.read(notificationDebouncedSyncProvider)();
+    } else if (state == AppLifecycleState.paused) {
+      ref.read(widgetSyncServiceProvider).syncNow(ref);
     }
   }
 
@@ -125,10 +189,39 @@ class _MainShellState extends ConsumerState<MainShell>
         await ref.read(allTransactionsProvider.notifier).refresh();
         await ref.read(monthSummariesProvider.notifier).refresh();
         await ref.read(habitsProvider.notifier).refresh();
+        await _migratePendingHabitConfigsIfNeeded();
         await ref.read(habitLogsProvider.notifier).refresh();
+        ref.read(widgetSyncServiceProvider).syncNow(ref);
+        ref.read(notificationDebouncedSyncProvider)();
       }
     } catch (e) {
       AppLog.e('MainShell: error running background sync', e);
+    }
+  }
+
+  Future<void> _migratePendingHabitConfigsIfNeeded() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(NotificationService.v2PendingHabitMigrationKey);
+      if (raw == null || raw.isEmpty) return;
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final habits = ref.read(habitsProvider).value ?? [];
+      for (final habit in habits) {
+        final cfg = map[habit.id];
+        if (cfg is Map<String, dynamic>) {
+          final enabled = cfg['enabled'] as bool? ?? false;
+          final time = cfg['time'] as String? ?? '20:00';
+          await ref.read(habitsProvider.notifier).updateHabitReminder(
+            habit.id,
+            enabled: enabled,
+            time: time,
+            repeatCount: 1,
+          );
+        }
+      }
+      await prefs.remove(NotificationService.v2PendingHabitMigrationKey);
+    } catch (e) {
+      AppLog.e('MainShell: _migratePendingHabitConfigsIfNeeded error', e);
     }
   }
 
@@ -149,6 +242,15 @@ class _MainShellState extends ConsumerState<MainShell>
     final palette = context.palette;
     final currentIndex = ref.watch(mainNavIndexProvider);
     final isSidebarCollapsed = ref.watch(sidebarCollapsedProvider);
+
+    // Keep home screen widgets synchronized with app state changes
+    final syncService = ref.read(widgetSyncServiceProvider);
+    ref.listen(todaysTodosProvider, (prev, next) => syncService.scheduleSync(ref));
+    ref.listen(academicItemsProvider, (prev, next) => syncService.scheduleSync(ref));
+    ref.listen(currentMonthSpentProvider, (prev, next) => syncService.scheduleSync(ref));
+    ref.listen(habitsProvider, (prev, next) => syncService.scheduleSync(ref));
+    ref.listen(habitLogsProvider, (prev, next) => syncService.scheduleSync(ref));
+    ref.listen(themeControllerProvider, (prev, next) => syncService.scheduleSync(ref));
 
     return CallbackShortcuts(
       bindings: {

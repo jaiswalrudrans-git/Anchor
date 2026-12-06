@@ -3,17 +3,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/theme.dart';
 import '../../providers/habits_providers.dart';
+import '../../widgets/layout/app_page_header.dart';
+import '../../widgets/notifications/notification_hint_banner.dart';
 import '../../widgets/responsive/page_container.dart';
-import '../../widgets/responsive/page_top_bar.dart';
 import 'widgets/add_habit_sheet.dart';
 import 'widgets/habits_overview_tab.dart';
 import 'widgets/weekly_report_tab.dart';
 
-/// Habits Screen (Stage 6).
+/// Habits Screen (Stage 8 Redesign).
 /// Features:
+/// - Top bar: Habits, New Habit button, Refresh, Profile Avatar
 /// - Top segmented toggle: Overview | Weekly Report
-/// - Sole add control: `+ New Habit` opening `AddHabitSheet` (title only)
-/// - Zero FloatingActionButton
+/// - Overview Tab: Today strip, Search & Filter, Rich Habit Cards, Insights section
+/// - Weekly Report Tab: Retained and restyled
 class HabitsScreen extends ConsumerStatefulWidget {
   const HabitsScreen({super.key});
 
@@ -29,92 +31,74 @@ class _HabitsScreenState extends ConsumerState<HabitsScreen> {
     final palette = context.palette;
 
     return Scaffold(
-      appBar: PageTopBar(
-        title: const Text('Habits'),
+      appBar: AppPageHeader(
+        title: 'Habits',
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12.0),
-            child: OutlinedButton.icon(
-              key: const Key('add_habit_button'),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text(
-                'New Habit',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: palette.textPrimary,
-                side: BorderSide(color: palette.border),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppTheme.borderRadius8,
-                ),
-              ),
-              onPressed: () => AddHabitSheet.show(context),
-            ),
-          ),
-          IconButton(
-            key: const Key('habits_refresh_button'),
-            icon: const Icon(Icons.refresh, size: 20),
-            tooltip: 'Refresh habits',
-            onPressed: () async {
-              await ref.read(habitsProvider.notifier).refresh();
-              await ref.read(habitLogsProvider.notifier).refresh();
-            },
+          AppHeaderAction(
+            buttonKey: const Key('add_habit_button'),
+            icon: Icons.add,
+            label: 'New Habit',
+            onPressed: () => AddHabitSheet.show(context),
           ),
         ],
+        onRefresh: () async {
+          await ref.read(habitsProvider.notifier).refresh();
+          await ref.read(habitLogsProvider.notifier).refresh();
+        },
+        refreshKey: const Key('habits_refresh_button'),
+        avatarKey: const Key('habits_profile_avatar_button'),
       ),
-      body: SafeArea(
-        child: PageContainer(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 1. Top Segmented Toggle: Overview | Weekly Report
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16.0, 12.0, 16.0, 4.0),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: palette.card,
-                    borderRadius: AppTheme.borderRadius8,
-                    border: Border.all(color: palette.border, width: 1),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _buildSegmentButton(
-                          title: 'Overview',
-                          icon: Icons.calendar_view_month_outlined,
-                          isSelected: _selectedSegment == 0,
-                          onTap: () => setState(() => _selectedSegment = 0),
-                          palette: palette,
-                        ),
+      body: PageContainer(
+        padding: const EdgeInsets.symmetric(horizontal: 16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 1. Top Segmented Toggle: Overview | Weekly Report
+            Padding(
+              padding: const EdgeInsets.only(top: 8.0, bottom: 4.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: palette.card,
+                  borderRadius: AppTheme.borderRadius8,
+                  border: Border.all(color: palette.border, width: 1),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _buildSegmentButton(
+                        title: 'Overview',
+                        icon: Icons.calendar_view_month_outlined,
+                        isSelected: _selectedSegment == 0,
+                        onTap: () => setState(() => _selectedSegment = 0),
+                        palette: palette,
                       ),
-                      Container(width: 1, height: 32, color: palette.border),
-                      Expanded(
-                        child: _buildSegmentButton(
-                          title: 'Weekly Report',
-                          icon: Icons.bar_chart_outlined,
-                          isSelected: _selectedSegment == 1,
-                          onTap: () => setState(() => _selectedSegment = 1),
-                          palette: palette,
-                        ),
+                    ),
+                    Container(width: 1, height: 32, color: palette.border),
+                    Expanded(
+                      child: _buildSegmentButton(
+                        title: 'Weekly Report',
+                        icon: Icons.bar_chart_outlined,
+                        isSelected: _selectedSegment == 1,
+                        onTap: () => setState(() => _selectedSegment = 1),
+                        palette: palette,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
+            ),
 
-              // 2. Tab Content
-              Expanded(
-                child: _selectedSegment == 0
-                    ? const HabitsOverviewTab()
-                    : const WeeklyReportTab(),
-              ),
-            ],
-          ),
+            const NotificationHintBanner(
+              title: "Turn on reminders so you don't forget habits",
+            ),
+
+            // 2. Tab Content
+            Expanded(
+              child: _selectedSegment == 0
+                  ? const HabitsOverviewTab()
+                  : const WeeklyReportTab(),
+            ),
+          ],
         ),
       ),
     );

@@ -12,6 +12,7 @@ import '../../../models/todo.dart';
 import '../../../providers/home_providers.dart';
 import '../../../widgets/motion/animated_checkbox.dart';
 import '../../../widgets/motion/collapse_on_remove.dart';
+import '../../../widgets/notifications/reminder_time_sheet.dart';
 import '../../../widgets/tag.dart';
 
 /// Row representing a single to-do task item.
@@ -56,7 +57,40 @@ class _TodoItemRowState extends ConsumerState<TodoItemRow> {
     );
 
     if (picked != null) {
-      await ref.read(todosProvider.notifier).reschedule(widget.todo.id, picked);
+      final hadTime = widget.todo.remindTime != null;
+      final newDate = AppDateUtils.dateOnly(picked);
+      await ref.read(todosProvider.notifier).reschedule(widget.todo.id, newDate);
+      if (hadTime && context.mounted) {
+        final palette = context.palette;
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.clearSnackBars();
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(
+              'Reminder cleared for the new date',
+              style: TextStyle(color: palette.textPrimary),
+            ),
+            duration: const Duration(seconds: 4),
+            backgroundColor: palette.cardRaised,
+            action: SnackBarAction(
+              label: 'Set time',
+              textColor: palette.accent,
+              onPressed: () async {
+                final res = await ReminderTimeSheet.show(
+                  context,
+                  selectedDate: newDate,
+                );
+                if (res != null && !res.cleared && res.time != null) {
+                  await ref.read(todosProvider.notifier).updateRemindTime(
+                        widget.todo.id,
+                        formatTimeHHmm(res.time!),
+                      );
+                }
+              },
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -171,6 +205,47 @@ class _TodoItemRowState extends ConsumerState<TodoItemRow> {
                       backgroundColor: palette.warningSoft,
                       color: palette.warning,
                       borderColor: palette.warning.withValues(alpha: 0.3),
+                    ),
+                  ],
+                  if (widget.todo.remindTimeOfDay != null) ...[
+                    const SizedBox(height: 4),
+                    InkWell(
+                      key: Key('todo_bell_${widget.todo.id}'),
+                      onTap: () async {
+                        final res = await ReminderTimeSheet.show(
+                          context,
+                          selectedDate: widget.todo.scheduledDate,
+                          initialTime: widget.todo.remindTimeOfDay,
+                        );
+                        if (res == null) return;
+                        await ref
+                            .read(todosProvider.notifier)
+                            .updateRemindTime(
+                              widget.todo.id,
+                              res.cleared || res.time == null
+                                  ? null
+                                  : formatTimeHHmm(res.time!),
+                            );
+                      },
+                      borderRadius: BorderRadius.circular(4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.notifications_none_outlined,
+                            size: 12,
+                            color: palette.textSecondary,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            formatTime12h(widget.todo.remindTimeOfDay!),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: palette.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ],

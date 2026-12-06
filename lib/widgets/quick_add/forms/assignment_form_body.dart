@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../../core/constants/dimens.dart';
 import '../../../core/constants/theme.dart';
 import '../../../models/subject.dart';
 import '../../../providers/academics_providers.dart';
+import '../../notifications/reminder_time_sheet.dart';
 import '../widgets/date_picker_chips.dart';
 
 /// Reusable form body for creating an assignment.
@@ -14,6 +17,9 @@ class AssignmentFormBody extends ConsumerWidget {
   final ValueChanged<DateTime> onDateChanged;
   final String? selectedSubjectId;
   final ValueChanged<String?> onSubjectChanged;
+  final DateTime? extraRemindAt;
+  final ValueChanged<DateTime?>? onExtraRemindAtChanged;
+  final String? extraReminderError;
   final VoidCallback? onSubmit;
   final bool autofocus;
 
@@ -24,6 +30,9 @@ class AssignmentFormBody extends ConsumerWidget {
     required this.onDateChanged,
     required this.selectedSubjectId,
     required this.onSubjectChanged,
+    this.extraRemindAt,
+    this.onExtraRemindAtChanged,
+    this.extraReminderError,
     this.onSubmit,
     this.autofocus = true,
   });
@@ -124,6 +133,138 @@ class AssignmentFormBody extends ConsumerWidget {
           selectedDate: dueDate,
           onDateChanged: onDateChanged,
         ),
+
+        if (onExtraRemindAtChanged != null) ...[
+          const SizedBox(height: 16),
+          AssignmentExtraReminderRow(
+            dueDate: dueDate,
+            extraRemindAt: extraRemindAt,
+            onChanged: onExtraRemindAtChanged!,
+            errorText: extraReminderError,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Optional extra reminder row shared across assignment add & edit forms.
+class AssignmentExtraReminderRow extends StatelessWidget {
+  final DateTime dueDate;
+  final DateTime? extraRemindAt;
+  final ValueChanged<DateTime?> onChanged;
+  final String? errorText;
+
+  const AssignmentExtraReminderRow({
+    super.key,
+    required this.dueDate,
+    required this.extraRemindAt,
+    required this.onChanged,
+    this.errorText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final currentDate = extraRemindAt != null
+        ? DateTime(
+            extraRemindAt!.year,
+            extraRemindAt!.month,
+            extraRemindAt!.day,
+          )
+        : DateTime(dueDate.year, dueDate.month, dueDate.day);
+    final currentTime = extraRemindAt != null
+        ? TimeOfDay.fromDateTime(extraRemindAt!)
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Extra reminder (Optional)',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: palette.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            ActionChip(
+              key: const Key('assignment_extra_date_chip'),
+              avatar: Icon(
+                Icons.calendar_today_outlined,
+                size: 14,
+                color: palette.textSecondary,
+              ),
+              label: Text(
+                DateFormat('d MMM').format(currentDate),
+                style: TextStyle(fontSize: 12, color: palette.textPrimary),
+              ),
+              backgroundColor: palette.cardRaised,
+              side: BorderSide(color: palette.border, width: AppDimens.hairline),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: currentDate,
+                  firstDate: DateTime.now().subtract(const Duration(days: 1)),
+                  lastDate: DateTime(2100),
+                );
+                if (picked != null && extraRemindAt != null) {
+                  onChanged(
+                    DateTime(
+                      picked.year,
+                      picked.month,
+                      picked.day,
+                      extraRemindAt!.hour,
+                      extraRemindAt!.minute,
+                    ),
+                  );
+                } else if (picked != null) {
+                  onChanged(
+                    DateTime(picked.year, picked.month, picked.day, 18, 0),
+                  );
+                }
+              },
+            ),
+            TaskTimeChip(
+              selectedTime: currentTime,
+              onTap: () async {
+                final res = await ReminderTimeSheet.show(
+                  context,
+                  selectedDate: currentDate,
+                  initialTime: currentTime,
+                );
+                if (res == null) return;
+                if (res.cleared || res.time == null) {
+                  onChanged(null);
+                } else {
+                  onChanged(
+                    DateTime(
+                      currentDate.year,
+                      currentDate.month,
+                      currentDate.day,
+                      res.time!.hour,
+                      res.time!.minute,
+                    ),
+                  );
+                }
+              },
+              onClear: () => onChanged(null),
+            ),
+          ],
+        ),
+        if (errorText != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            errorText!,
+            style: TextStyle(fontSize: 12, color: palette.danger),
+          ),
+        ],
       ],
     );
   }

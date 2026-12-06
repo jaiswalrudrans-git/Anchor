@@ -60,7 +60,7 @@ class _FadeSlideInState extends State<FadeSlideIn>
 
   @override
   Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) {
+    if (Motion.reduced(context)) {
       return widget.child;
     }
 

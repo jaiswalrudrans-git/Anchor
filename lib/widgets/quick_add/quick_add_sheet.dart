@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/constants/categories.dart';
 import '../../core/constants/dimens.dart';
@@ -8,10 +9,12 @@ import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
 import '../../core/utils/date_utils.dart';
 import '../../core/utils/responsive.dart';
+import '../../models/expense_transaction.dart';
 import '../../providers/academics_providers.dart';
 import '../../providers/expenses_providers.dart';
 import '../../providers/home_providers.dart';
 import '../../screens/main_shell.dart';
+import '../notifications/reminder_time_sheet.dart';
 import '../responsive/adaptive_sheet.dart';
 import 'forms/assignment_form_body.dart';
 import 'forms/exam_form_body.dart';
@@ -55,7 +58,7 @@ class QuickAddSheet extends ConsumerStatefulWidget {
   const QuickAddSheet({super.key, this.initialType});
 
   /// Displays the QuickAddSheet adaptively: bottom sheet on compact, dialog on medium/expanded.
-  static Future<void> show(BuildContext context) {
+  static Future<void> show(BuildContext context, {QuickAddType? initialType}) {
     final palette = context.palette;
     return showAdaptiveSheet(
       context: context,
@@ -73,7 +76,7 @@ class QuickAddSheet extends ConsumerStatefulWidget {
                 width: AppDimens.hairline,
               ),
             ),
-      builder: (ctx) => const QuickAddSheet(),
+      builder: (ctx) => QuickAddSheet(initialType: initialType),
     );
   }
 
@@ -93,15 +96,22 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
 
   // Date selections
   late DateTime _selectedDate;
+  TimeOfDay? _selectedTime;
   late DateTime _dueDate;
+  DateTime? _extraRemindAt;
+  String? _extraReminderError;
   late DateTime _examDate;
 
   // Academic subject
   String? _selectedSubjectId;
 
   // Expense state
+  String _account = ExpenseAccount.debit;
   String _txType = 'spent';
   String _category = ExpenseCategories.general;
+  String? _selectedGoalId;
+  DateTime _expenseDate = DateTime.now();
+  bool _expenseFormValid = false;
 
   // Form submission state
   bool _isSubmitting = false;
@@ -124,6 +134,20 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
     _selectedDate = today;
     _dueDate = today;
     _examDate = today;
+    _expenseDate = today;
+    _account = ref.read(lastAccountProvider);
+    _loadSavedAccount();
+  }
+
+  Future<void> _loadSavedAccount() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(LastAccountNotifier.prefKey);
+      if (mounted &&
+          (saved == ExpenseAccount.credit || saved == ExpenseAccount.debit)) {
+        setState(() => _account = saved!);
+      }
+    } catch (_) {}
   }
 
   @override
@@ -165,8 +189,12 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
       case QuickAddType.exam:
         return _titleController.text.trim().isNotEmpty;
       case QuickAddType.expense:
-        final amt = double.tryParse(_amountController.text.trim());
-        return amt != null && amt > 0;
+        final amt = double.tryParse(_amountController.text.replaceAll(',', '').trim());
+        if (amt == null || amt <= 0) return false;
+        if (_account == ExpenseAccount.credit && _txType == 'credit_payment') {
+          return _expenseFormValid;
+        }
+        return true;
       case QuickAddType.habit:
         return true;
     }
@@ -253,7 +281,12 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
         case QuickAddType.todo:
           final todosNotifier = ref.read(todosProvider.notifier);
           final title = _titleController.text.trim();
-          final newTodo = await todosNotifier.addTodo(title, _selectedDate);
+          final newTodo = await todosNotifier.addTodo(
+            title,
+            _selectedDate,
+            remindTime:
+                _selectedTime != null ? formatTimeHHmm(_selectedTime!) : null,
+          );
           if (mounted) navigator.pop();
 
           await todosNotifier.refreshTodos();
@@ -275,6 +308,14 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           break;
 
         case QuickAddType.assignment:
+          if (_extraRemindAt != null &&
+              !_extraRemindAt!.isAfter(DateTime.now())) {
+            setState(() {
+              _isSubmitting = false;
+              _extraReminderError = 'Pick a future time';
+            });
+            return;
+          }
           final academicItemsNotifier = ref.read(
             academicItemsProvider.notifier,
           );
@@ -284,6 +325,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
             itemType: 'assignment',
             dueDate: _dueDate,
             subjectId: _selectedSubjectId,
+            remindAt: _extraRemindAt,
           );
           if (mounted) navigator.pop();
 
@@ -346,13 +388,55 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           final expenseSettingsNotifier = ref.read(
             expenseSettingsProvider.notifier,
           );
-          final amount = double.parse(_amountController.text.trim());
-          final title = _expenseTitleController.text.trim();
-          final newTx = await allTransactionsNotifier.logTransaction(
+          final rawAmount = _amountController.text.replaceAll(',', '').trim();
+          final amount = double.tryParse(rawAmount) ?? 0.0;
+
+          if (_account == ExpenseAccount.debit && _txType == 'saved') {
+            final goals = ref.read(savingsGoalsProvider).value ?? [];
+            if (goals.isNotEmpty) {
+              final targetGoal = _selectedGoalId != null
+                  ? goals.firstWhere(
+                      (g) => g.id == _selectedGoalId,
+                      orElse: () => goals.first,
+                    )
+                  : (ref.read(generalSavingsGoalProvider) ?? goals.first);
+              await ref.read(savingsGoalsProvider.notifier).addMoneyToGoal(
+                    goalId: targetGoal.id,
+                    amount: amount,
+                    txDate: _expenseDate,
+                  );
+            }
+            if (mounted) navigator.pop();
+            scaffoldMessenger.showSnackBar(
+              const SnackBar(
+                content: Text('Added to goal'),
+                duration: Duration(seconds: 4),
+              ),
+            );
+            break;
+          }
+
+          final String title;
+          final String category;
+          if (_txType == 'credit_payment') {
+            title = _expenseTitleController.text.trim().isEmpty
+                ? 'Credit paid'
+                : _expenseTitleController.text.trim();
+            category = ExpenseCategories.general;
+          } else {
+            title = _expenseTitleController.text.trim().isEmpty
+                ? (_txType == 'received' ? 'Received' : _category)
+                : _expenseTitleController.text.trim();
+            category = _category;
+          }
+
+          final newTx = await allTransactionsNotifier.logTransactionWithAccount(
             amount: amount,
             title: title,
-            category: _category,
+            category: category,
             txType: _txType,
+            account: _account,
+            txDate: _expenseDate,
           );
           if (mounted) navigator.pop();
 
@@ -360,9 +444,15 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           await monthSummariesNotifier.refresh();
           await expenseSettingsNotifier.refreshSettings();
 
+          final msg = (_account == ExpenseAccount.credit)
+              ? (_txType == 'credit_payment'
+                    ? 'Credit bill paid'
+                    : 'Credit purchase logged')
+              : 'Expense logged';
+
           scaffoldMessenger.showSnackBar(
             SnackBar(
-              content: const Text('Expense logged'),
+              content: Text(msg),
               duration: const Duration(seconds: 4),
               action: SnackBarAction(
                 label: 'Undo',
@@ -451,7 +541,15 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
         return TodoFormBody(
           titleController: _titleController,
           selectedDate: _selectedDate,
-          onDateChanged: (d) => setState(() => _selectedDate = d),
+          onDateChanged: (d) => setState(() {
+            _selectedDate = d;
+            if (_selectedTime != null &&
+                ReminderTimeSheet.isPastForDate(d, _selectedTime!)) {
+              _selectedTime = null;
+            }
+          }),
+          selectedTime: _selectedTime,
+          onTimeChanged: (t) => setState(() => _selectedTime = t),
           onSubmit: _submit,
           autofocus: true,
         );
@@ -463,6 +561,15 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           onDateChanged: (d) => setState(() => _dueDate = d),
           selectedSubjectId: _selectedSubjectId,
           onSubjectChanged: (s) => setState(() => _selectedSubjectId = s),
+          extraRemindAt: _extraRemindAt,
+          onExtraRemindAtChanged: (dt) => setState(() {
+            _extraRemindAt = dt;
+            _extraReminderError =
+                dt != null && !dt.isAfter(DateTime.now())
+                    ? 'Pick a future time'
+                    : null;
+          }),
+          extraReminderError: _extraReminderError,
           onSubmit: _submit,
           autofocus: true,
         );
@@ -482,10 +589,24 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
         return TransactionFormBody(
           amountController: _amountController,
           titleController: _expenseTitleController,
+          account: _account,
+          onAccountChanged: (acc) {
+            setState(() => _account = acc);
+            ref.read(lastAccountProvider.notifier).setAccount(acc);
+          },
           txType: _txType,
           onTxTypeChanged: (t) => setState(() => _txType = t),
           category: _category,
           onCategoryChanged: (c) => setState(() => _category = c),
+          selectedGoalId: _selectedGoalId,
+          onGoalIdChanged: (id) => setState(() => _selectedGoalId = id),
+          selectedDate: _expenseDate,
+          onDateChanged: (d) => setState(() => _expenseDate = d),
+          onValidityChanged: (v) {
+            if (_expenseFormValid != v) {
+              setState(() => _expenseFormValid = v);
+            }
+          },
           onSubmit: _submit,
         );
 

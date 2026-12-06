@@ -12,6 +12,7 @@ class AcademicItem {
   final DateTime dueDate;
   final bool isCompleted;
   final DateTime createdAt;
+  final DateTime? remindAt;
 
   const AcademicItem({
     required this.id,
@@ -22,6 +23,7 @@ class AcademicItem {
     required this.dueDate,
     required this.isCompleted,
     required this.createdAt,
+    this.remindAt,
   });
 
   AcademicItem copyWith({
@@ -33,6 +35,8 @@ class AcademicItem {
     DateTime? dueDate,
     bool? isCompleted,
     DateTime? createdAt,
+    DateTime? remindAt,
+    bool clearRemindAt = false,
   }) {
     return AcademicItem(
       id: id ?? this.id,
@@ -43,6 +47,7 @@ class AcademicItem {
       dueDate: dueDate ?? this.dueDate,
       isCompleted: isCompleted ?? this.isCompleted,
       createdAt: createdAt ?? this.createdAt,
+      remindAt: clearRemindAt ? null : (remindAt ?? this.remindAt),
     );
   }
 
@@ -56,6 +61,9 @@ class AcademicItem {
       dueDate: AppDateUtils.parseDbDate(json['due_date'] as String),
       isCompleted: json['is_completed'] as bool? ?? false,
       createdAt: DateTime.parse(json['created_at'] as String),
+      remindAt: json['remind_at'] != null
+          ? DateTime.parse(json['remind_at'] as String).toLocal()
+          : null,
     );
   }
 
@@ -69,6 +77,7 @@ class AcademicItem {
       'due_date': AppDateUtils.formatDbDate(dueDate),
       'is_completed': isCompleted,
       'created_at': createdAt.toIso8601String(),
+      'remind_at': remindAt?.toUtc().toIso8601String(),
     };
   }
 
@@ -84,7 +93,8 @@ class AcademicItem {
           itemType == other.itemType &&
           dueDate == other.dueDate &&
           isCompleted == other.isCompleted &&
-          createdAt == other.createdAt;
+          createdAt == other.createdAt &&
+          remindAt == other.remindAt;
 
   @override
   int get hashCode =>
@@ -95,5 +105,6 @@ class AcademicItem {
       itemType.hashCode ^
       dueDate.hashCode ^
       isCompleted.hashCode ^
-      createdAt.hashCode;
+      createdAt.hashCode ^
+      remindAt.hashCode;
 }

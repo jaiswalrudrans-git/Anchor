@@ -4,9 +4,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/constants/dimens.dart';
+import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/utils/responsive.dart';
+import '../../screens/notifications/notifications_screen.dart';
 import '../brand/anchor_logo.dart';
 import '../motion/animated_progress_bar.dart';
 import '../motion/pressable_scale.dart';
@@ -179,6 +182,7 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
 
     if (confirm == true && mounted) {
       nav.pop(); // Close menu
+      await ref.read(notificationServiceProvider).cancelAll();
       await ref.read(authServiceProvider).signOut();
     }
   }
@@ -392,7 +396,62 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
           Divider(height: 1, color: palette.border),
           const SizedBox(height: 16),
 
-          // 4. Live Preview Strip
+          // 4. Motion / Animations Section
+          Text(
+            'ANIMATIONS',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: palette.textSecondary,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Consumer(
+            builder: (context, ref, _) {
+              final activeMotion = ref.watch(motionModeProvider);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SegmentedButton<MotionMode>(
+                    segments: const [
+                      ButtonSegment<MotionMode>(
+                        value: MotionMode.full,
+                        label: Text('Full'),
+                      ),
+                      ButtonSegment<MotionMode>(
+                        value: MotionMode.reduced,
+                        label: Text('Reduced'),
+                      ),
+                      ButtonSegment<MotionMode>(
+                        value: MotionMode.system,
+                        label: Text('System'),
+                      ),
+                    ],
+                    selected: {activeMotion},
+                    onSelectionChanged: (newSelection) {
+                      ref
+                          .read(motionModeProvider.notifier)
+                          .setMode(newSelection.first);
+                    },
+                  ),
+                  if (activeMotion == MotionMode.system) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Follows your device settings',
+                      style: TextStyle(fontSize: 11, color: palette.textMuted),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+
+          const SizedBox(height: 20),
+          Divider(height: 1, color: palette.border),
+          const SizedBox(height: 16),
+
+          // 5. Live Preview Strip
           Text(
             'PREVIEW',
             style: TextStyle(
@@ -489,6 +548,37 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
           const SizedBox(height: 20),
           Divider(height: 1, color: palette.border),
           const SizedBox(height: 10),
+
+          // Notifications Settings
+          ListTile(
+            key: const Key('profile_menu_notifications_row'),
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(
+              Icons.notifications_outlined,
+              size: 20,
+              color: palette.textPrimary,
+            ),
+            title: Text(
+              'Notifications',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: palette.textPrimary,
+              ),
+            ),
+            trailing: Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: palette.textMuted,
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              Navigator.of(context).push(NotificationsScreen.route());
+            },
+          ),
+
+          Divider(height: 1, color: palette.border),
+          const SizedBox(height: 4),
 
           // 5. Account Section: Sign Out
           ListTile(

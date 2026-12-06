@@ -8,9 +8,9 @@ import '../../../providers/expenses_providers.dart';
 class EditAllowanceDialog extends ConsumerStatefulWidget {
   final double currentAllowance;
 
-  const EditAllowanceDialog({super.key, required this.currentAllowance});
+  const EditAllowanceDialog({super.key, this.currentAllowance = 0.0});
 
-  static Future<void> show(BuildContext context, double currentAllowance) {
+  static Future<void> show(BuildContext context, [double currentAllowance = 0.0]) {
     return showDialog<void>(
       context: context,
       builder: (ctx) => EditAllowanceDialog(currentAllowance: currentAllowance),

@@ -13,6 +13,9 @@ class ExpenseMonthSummary {
   final double saved;
   final double remainder;
   final double carriedToSavings;
+  final double creditTaken;
+  final double creditRepaid;
+  final double creditOwedEnd;
   final DateTime closedAt;
 
   const ExpenseMonthSummary({
@@ -25,6 +28,9 @@ class ExpenseMonthSummary {
     required this.saved,
     required this.remainder,
     required this.carriedToSavings,
+    this.creditTaken = 0.0,
+    this.creditRepaid = 0.0,
+    this.creditOwedEnd = 0.0,
     required this.closedAt,
   });
 
@@ -38,6 +44,9 @@ class ExpenseMonthSummary {
     double? saved,
     double? remainder,
     double? carriedToSavings,
+    double? creditTaken,
+    double? creditRepaid,
+    double? creditOwedEnd,
     DateTime? closedAt,
   }) {
     return ExpenseMonthSummary(
@@ -50,6 +59,9 @@ class ExpenseMonthSummary {
       saved: saved ?? this.saved,
       remainder: remainder ?? this.remainder,
       carriedToSavings: carriedToSavings ?? this.carriedToSavings,
+      creditTaken: creditTaken ?? this.creditTaken,
+      creditRepaid: creditRepaid ?? this.creditRepaid,
+      creditOwedEnd: creditOwedEnd ?? this.creditOwedEnd,
       closedAt: closedAt ?? this.closedAt,
     );
   }
@@ -65,6 +77,9 @@ class ExpenseMonthSummary {
       saved: parseDouble(json['saved'], 0.0),
       remainder: parseDouble(json['remainder'], 0.0),
       carriedToSavings: parseDouble(json['carried_to_savings'], 0.0),
+      creditTaken: parseDouble(json['credit_taken'], 0.0),
+      creditRepaid: parseDouble(json['credit_repaid'], 0.0),
+      creditOwedEnd: parseDouble(json['credit_owed_end'], 0.0),
       closedAt: DateTime.parse(json['closed_at'] as String),
     );
   }
@@ -80,6 +95,9 @@ class ExpenseMonthSummary {
       'saved': saved,
       'remainder': remainder,
       'carried_to_savings': carriedToSavings,
+      'credit_taken': creditTaken,
+      'credit_repaid': creditRepaid,
+      'credit_owed_end': creditOwedEnd,
       'closed_at': closedAt.toIso8601String(),
     };
   }
@@ -98,6 +116,9 @@ class ExpenseMonthSummary {
           saved == other.saved &&
           remainder == other.remainder &&
           carriedToSavings == other.carriedToSavings &&
+          creditTaken == other.creditTaken &&
+          creditRepaid == other.creditRepaid &&
+          creditOwedEnd == other.creditOwedEnd &&
           closedAt == other.closedAt;
 
   @override
@@ -111,5 +132,8 @@ class ExpenseMonthSummary {
       saved.hashCode ^
       remainder.hashCode ^
       carriedToSavings.hashCode ^
+      creditTaken.hashCode ^
+      creditRepaid.hashCode ^
+      creditOwedEnd.hashCode ^
       closedAt.hashCode;
 }

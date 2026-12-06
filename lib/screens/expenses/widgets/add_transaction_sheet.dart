@@ -1,20 +1,52 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/constants/categories.dart';
 import '../../../core/constants/dimens.dart';
 import '../../../core/constants/theme.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../models/expense_transaction.dart';
 import '../../../providers/expenses_providers.dart';
+import '../../../providers/notification_providers.dart';
 import '../../../widgets/quick_add/forms/transaction_form_body.dart';
 
-/// Modal bottom sheet or dialog to log a new transaction.
-/// Thin wrapper around `TransactionFormBody`.
-class AddTransactionSheet extends ConsumerStatefulWidget {
-  const AddTransactionSheet({super.key});
+/// Helper to open the AddTransactionSheet adaptively.
+Future<void> showAddTransactionSheet(
+  BuildContext context, {
+  DateTime? initialDate,
+  String? initialAccount,
+  String? initialTxType,
+}) {
+  return AddTransactionSheet.show(
+    context,
+    initialDate: initialDate,
+    initialAccount: initialAccount,
+    initialTxType: initialTxType,
+  );
+}
 
-  /// Opens the AddTransactionSheet as a bottom sheet on mobile or dialog on desktop.
-  static Future<void> show(BuildContext context) {
+/// Modal bottom sheet or dialog to log a new transaction.
+/// Reuses the unified `TransactionFormBody`.
+class AddTransactionSheet extends ConsumerStatefulWidget {
+  final DateTime? initialDate;
+  final String? initialAccount;
+  final String? initialTxType;
+
+  const AddTransactionSheet({
+    super.key,
+    this.initialDate,
+    this.initialAccount,
+    this.initialTxType,
+  });
+
+  /// Opens the AddTransactionSheet as an adaptive bottom sheet on mobile or dialog on desktop.
+  static Future<void> show(
+    BuildContext context, {
+    DateTime? initialDate,
+    String? initialAccount,
+    String? initialTxType,
+  }) {
     final isDesktop = !Breakpoints.isCompact(context);
 
     if (isDesktop) {
@@ -27,9 +59,13 @@ class AddTransactionSheet extends ConsumerStatefulWidget {
             constraints: const BoxConstraints(
               maxWidth: Breakpoints.maxSheetDialogWidth,
             ),
-            child: const SingleChildScrollView(
-              padding: EdgeInsets.all(24.0),
-              child: AddTransactionSheet(),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: AddTransactionSheet(
+                initialDate: initialDate,
+                initialAccount: initialAccount,
+                initialTxType: initialTxType,
+              ),
             ),
           ),
         ),
@@ -47,9 +83,13 @@ class AddTransactionSheet extends ConsumerStatefulWidget {
       ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: const SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
-          child: AddTransactionSheet(),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+          child: AddTransactionSheet(
+            initialDate: initialDate,
+            initialAccount: initialAccount,
+            initialTxType: initialTxType,
+          ),
         ),
       ),
     );
@@ -64,67 +104,152 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
   final _amountController = TextEditingController();
   final _titleController = TextEditingController();
 
-  String _txType = 'spent'; // 'spent' | 'received' | 'saved'
-  String _category = ExpenseCategories.general;
+  late String _account;
+  late String _txType; // 'spent' | 'received' | 'saved' | 'credit_payment'
+  String _category = ExpenseCategories.food;
+  String? _selectedGoalId;
+  late DateTime _selectedDate;
   bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
-    _amountController.addListener(_onAmountChanged);
+    _selectedDate = widget.initialDate ?? DateTime.now();
+    _account = widget.initialAccount ?? ref.read(lastAccountProvider);
+    _txType = widget.initialTxType ?? 'spent';
+    if (_account == ExpenseAccount.credit &&
+        _txType != 'spent' &&
+        _txType != 'credit_payment') {
+      _txType = 'spent';
+    }
+    if (widget.initialAccount == null) {
+      _loadSavedAccount();
+    }
   }
 
-  void _onAmountChanged() {
-    setState(() {});
+  Future<void> _loadSavedAccount() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(LastAccountNotifier.prefKey);
+      if (mounted &&
+          (saved == ExpenseAccount.credit || saved == ExpenseAccount.debit) &&
+          saved != _account) {
+        setState(() {
+          _account = saved!;
+          if (_account == ExpenseAccount.credit &&
+              _txType != 'spent' &&
+              _txType != 'credit_payment') {
+            _txType = 'spent';
+          }
+        });
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
-    _amountController.removeListener(_onAmountChanged);
     _titleController.dispose();
     _amountController.dispose();
     super.dispose();
   }
 
-  bool get _isAmountValid {
-    final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
-    return amount > 0;
-  }
-
   Future<void> _handleSubmit() async {
-    final amount = double.tryParse(_amountController.text.trim()) ?? 0.0;
+    final rawAmount = _amountController.text.replaceAll(',', '').trim();
+    final amount = double.tryParse(rawAmount) ?? 0.0;
     if (amount <= 0 || _isSubmitting) return;
 
-    final title = _titleController.text.trim().isEmpty
-        ? _category
-        : _titleController.text.trim();
+    if (_account == ExpenseAccount.credit && _txType == 'credit_payment') {
+      final outstanding = ref.read(totalCreditOutstandingProvider);
+      if (outstanding <= 0.005 || amount > outstanding + 0.005) return;
+    }
 
     setState(() => _isSubmitting = true);
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
 
     try {
-      await ref
-          .read(allTransactionsProvider.notifier)
-          .logTransaction(
-            title: title,
-            category: _category,
-            amount: amount,
-            txType: _txType,
-          );
+      ExpenseTransaction? loggedTx;
+
+      if (_account == ExpenseAccount.debit && _txType == 'saved') {
+        // Goal contribution
+        final goals = ref.read(savingsGoalsProvider).value ?? [];
+        final targetGoal = _selectedGoalId != null
+            ? goals.firstWhere(
+                (g) => g.id == _selectedGoalId,
+                orElse: () => goals.first,
+              )
+            : (ref.read(generalSavingsGoalProvider) ?? goals.first);
+
+        await ref.read(savingsGoalsProvider.notifier).addMoneyToGoal(
+              goalId: targetGoal.id,
+              amount: amount,
+              txDate: _selectedDate,
+            );
+      } else {
+        final String title;
+        final String category;
+        if (_txType == 'credit_payment') {
+          title = _titleController.text.trim().isEmpty
+              ? 'Credit paid'
+              : _titleController.text.trim();
+          category = ExpenseCategories.general;
+        } else {
+          title = _titleController.text.trim().isEmpty
+              ? (_txType == 'received' ? 'Received' : _category)
+              : _titleController.text.trim();
+          category = _category;
+        }
+
+        loggedTx = await ref
+            .read(allTransactionsProvider.notifier)
+            .logTransactionWithAccount(
+              title: title,
+              category: category,
+              amount: amount,
+              txType: _txType,
+              account: _account,
+              txDate: _selectedDate,
+            );
+      }
+
+      // Resync daily expense reminder for today once logged
+      try {
+        ref.read(notificationDebouncedSyncProvider)();
+      } catch (_) {}
 
       if (mounted) {
         Navigator.of(context).pop();
-        final label = _txType == 'saved'
-            ? 'Moved to savings'
-            : _txType == 'received'
-            ? 'Income logged'
-            : 'Expense logged';
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$label.')));
+
+        final snackMessage = switch ((_account, _txType)) {
+          (ExpenseAccount.credit, 'credit_payment') => 'Credit bill paid',
+          (ExpenseAccount.credit, _) => 'Credit purchase logged',
+          (_, 'saved') => 'Added to goal',
+          (_, 'received') => 'Income logged',
+          _ => 'Expense logged',
+        };
+
+        scaffoldMessenger.clearSnackBars();
+        scaffoldMessenger.showSnackBar(
+          SnackBar(
+            content: Text(snackMessage),
+            duration: const Duration(seconds: 4),
+            action: loggedTx != null
+                ? SnackBarAction(
+                    label: 'Undo',
+                    onPressed: () {
+                      ref
+                          .read(allTransactionsProvider.notifier)
+                          .deleteTransaction(loggedTx!);
+                    },
+                  )
+                : null,
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Failed to log: $e')));
+        scaffoldMessenger.showSnackBar(
+          SnackBar(content: Text('Failed to log: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -164,44 +289,22 @@ class _AddTransactionSheetState extends ConsumerState<AddTransactionSheet> {
         TransactionFormBody(
           amountController: _amountController,
           titleController: _titleController,
+          account: _account,
+          onAccountChanged: (acc) {
+            setState(() => _account = acc);
+            ref.read(lastAccountProvider.notifier).setAccount(acc);
+          },
           txType: _txType,
           onTxTypeChanged: (type) => setState(() => _txType = type),
           category: _category,
           onCategoryChanged: (cat) => setState(() => _category = cat),
-          onSubmit: _isAmountValid ? _handleSubmit : null,
-        ),
-        const SizedBox(height: 24),
-
-        SizedBox(
-          height: 46,
-          child: ElevatedButton(
-            key: const Key('save_transaction_button'),
-            onPressed: (_isAmountValid && !_isSubmitting)
-                ? _handleSubmit
-                : null,
-            child: _isSubmitting
-                ? SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        palette.onAccent,
-                      ),
-                    ),
-                  )
-                : Text(
-                    _txType == 'saved'
-                        ? 'Save to Locker'
-                        : _txType == 'received'
-                        ? 'Log Income'
-                        : 'Log Expense',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-          ),
+          selectedGoalId: _selectedGoalId,
+          onGoalIdChanged: (id) => setState(() => _selectedGoalId = id),
+          selectedDate: _selectedDate,
+          onDateChanged: (d) => setState(() => _selectedDate = d),
+          onSubmit: _handleSubmit,
+          showSubmitButton: true,
+          isSubmitting: _isSubmitting,
         ),
       ],
     );

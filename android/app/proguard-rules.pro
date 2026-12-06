@@ -21,3 +21,17 @@
 
 # Google Play Core / Deferred Components
 -dontwarn com.google.android.play.core.**
+
+# Home Widget & Anchor Widgets
+-keep class es.antonborri.home_widget.** { *; }
+-keep class io.anchor.app.widgets.** { *; }
+-keepclassmembers class * {
+    @androidx.annotation.Keep *;
+}
+-keep @androidx.annotation.Keep class * { *; }
+
+# Flutter Local Notifications & Gson
+-keep class com.dexterous.flutterlocalnotifications.** { *; }
+-dontwarn com.dexterous.flutterlocalnotifications.**
+-keep class com.google.gson.** { *; }
+-dontwarn com.google.gson.**

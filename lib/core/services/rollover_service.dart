@@ -95,6 +95,7 @@ class RolloverService {
             .update({
               'scheduled_date': todayStr,
               'rollover_count': newRolloverCount,
+              'remind_time': null,
             })
             .eq('id', todo.id);
       });

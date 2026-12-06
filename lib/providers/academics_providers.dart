@@ -11,6 +11,7 @@ import '../models/chapter.dart';
 import '../models/chapter_file.dart';
 import '../models/module.dart';
 import '../models/subject.dart';
+import 'notification_providers.dart';
 
 const _uuid = Uuid();
 
@@ -750,7 +751,7 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
           .toList();
 
       // Trigger notification resync on Android
-      ref.read(notificationServiceProvider).resyncAll(items);
+      ref.read(notificationDebouncedSyncProvider)();
 
       return items;
     } catch (e) {
@@ -769,6 +770,7 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
     required String itemType, // 'assignment' | 'exam'
     required DateTime dueDate,
     String? subjectId,
+    DateTime? remindAt,
   }) async {
     final client = _supabase;
     final user = client?.auth.currentUser;
@@ -789,6 +791,7 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
       dueDate: sanitizedDate,
       isCompleted: false,
       createdAt: DateTime.now(),
+      remindAt: remindAt,
     );
 
     final current = state.value ?? [];
@@ -796,15 +799,7 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
 
     try {
       await client.from('academic_items').insert(newItem.toJson());
-
-      // Schedule notification
-      final notificationService = ref.read(notificationServiceProvider);
-      if (itemType == 'assignment') {
-        await notificationService.scheduleAssignment(newItem);
-      } else if (itemType == 'exam') {
-        await notificationService.scheduleExam(newItem);
-      }
-
+      ref.read(notificationDebouncedSyncProvider)();
       return newItem;
     } catch (e) {
       state = AsyncData(current);
@@ -835,12 +830,10 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
           .update({'is_completed': updated.isCompleted})
           .eq('id', id);
 
-      final notificationService = ref.read(notificationServiceProvider);
       if (updated.isCompleted) {
-        await notificationService.cancelReminder(id);
-      } else {
-        await notificationService.scheduleAssignment(updated);
+        await ref.read(notificationServiceProvider).cancelReminder(id);
       }
+      ref.read(notificationDebouncedSyncProvider)();
     } catch (e) {
       state = AsyncData(current);
       AppLog.e('toggleAssignmentComplete failed', e);
@@ -871,6 +864,7 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
           .eq('id', id);
 
       await ref.read(notificationServiceProvider).cancelReminder(id);
+      ref.read(notificationDebouncedSyncProvider)();
     } catch (e) {
       state = AsyncData(current);
       AppLog.e('markExamCompleted failed', e);
@@ -883,6 +877,8 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
     required String title,
     required DateTime dueDate,
     String? subjectId,
+    DateTime? remindAt,
+    bool clearRemindAt = false,
   }) async {
     final client = _supabase;
     if (client == null) throw StateError('Supabase uninitialized');
@@ -897,6 +893,8 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
       title: title.trim(),
       dueDate: sanitizedDate,
       subjectId: subjectId?.isEmpty == true ? null : subjectId,
+      remindAt: remindAt,
+      clearRemindAt: clearRemindAt,
     );
 
     final updatedList = List<AcademicItem>.from(current);
@@ -911,18 +909,12 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
             'title': updated.title,
             'due_date': AppDateUtils.formatDbDate(updated.dueDate),
             'subject_id': updated.subjectId,
+            'remind_at': updated.remindAt?.toUtc().toIso8601String(),
           })
           .eq('id', id);
 
-      if (!updated.isCompleted) {
-        final notificationService = ref.read(notificationServiceProvider);
-        await notificationService.cancelReminder(id);
-        if (updated.itemType == 'assignment') {
-          await notificationService.scheduleAssignment(updated);
-        } else if (updated.itemType == 'exam') {
-          await notificationService.scheduleExam(updated);
-        }
-      }
+      await ref.read(notificationServiceProvider).cancelReminder(id);
+      ref.read(notificationDebouncedSyncProvider)();
     } catch (e) {
       state = AsyncData(current);
       AppLog.e('editItem failed', e);
@@ -941,14 +933,7 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
 
     try {
       await client.from('academic_items').upsert(item.toJson());
-      if (!item.isCompleted) {
-        final notificationService = ref.read(notificationServiceProvider);
-        if (item.itemType == 'assignment') {
-          await notificationService.scheduleAssignment(item);
-        } else if (item.itemType == 'exam') {
-          await notificationService.scheduleExam(item);
-        }
-      }
+      ref.read(notificationDebouncedSyncProvider)();
     } catch (e) {
       state = AsyncData(current);
       AppLog.e('restoreItem failed', e);
@@ -968,6 +953,7 @@ class AcademicItemsNotifier extends AsyncNotifier<List<AcademicItem>> {
     try {
       await ref.read(notificationServiceProvider).cancelReminder(id);
       await client.from('academic_items').delete().eq('id', id);
+      ref.read(notificationDebouncedSyncProvider)();
     } catch (e) {
       state = AsyncData(current);
       AppLog.e('deleteItem failed', e);

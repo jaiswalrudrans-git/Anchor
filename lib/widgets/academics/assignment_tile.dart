@@ -226,6 +226,24 @@ class _AssignmentTileState extends ConsumerState<AssignmentTile> {
                                         : FontWeight.w400,
                                   ),
                                 ),
+                                if (widget.item.remindAt != null) ...[
+                                  const SizedBox(width: 8),
+                                  Icon(
+                                    Icons.notifications_none_outlined,
+                                    size: 12,
+                                    color: palette.accent,
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    DateFormat('d MMM, h:mm a')
+                                        .format(widget.item.remindAt!.toLocal()),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: palette.accent,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ],

@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../services/widget_snapshot.dart';
+import '../../services/widget_sync_service.dart';
 import '../constants/supabase_config.dart';
 import '../utils/app_log.dart';
 
@@ -79,6 +83,19 @@ class AuthService {
 
   /// Signs the current user out.
   Future<void> signOut() async {
+    if (!kIsWeb && Platform.isAndroid) {
+      try {
+        await HomeWidget.saveWidgetData<String>(
+          WidgetSyncService.keyWidgetData,
+          WidgetSnapshot.signedOut().toJsonString(),
+        );
+        for (final provider in WidgetSyncService.widgetProviderNames) {
+          await HomeWidget.updateWidget(name: provider, androidName: provider);
+        }
+      } catch (e) {
+        AppLog.e('AuthService: Error resetting widgets on signOut', e);
+      }
+    }
     await _supabase.auth.signOut();
   }
 

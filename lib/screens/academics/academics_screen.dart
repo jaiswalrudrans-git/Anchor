@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/constants/theme.dart';
 import '../../models/subject.dart';
 import '../../providers/academics_providers.dart';
+import '../../widgets/layout/app_page_header.dart';
 import '../../widgets/responsive/page_container.dart';
-import '../../widgets/responsive/page_top_bar.dart';
 import 'widgets/add_assignment_sheet.dart';
 import 'widgets/add_exam_sheet.dart';
 import 'widgets/add_module_dialog.dart';
@@ -207,20 +207,14 @@ class _AcademicsScreenState extends ConsumerState<AcademicsScreen> {
     final palette = context.palette;
 
     return Scaffold(
-      appBar: PageTopBar(
-        title: const Text('Academics'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 20),
-            tooltip: 'Refresh Academics',
-            onPressed: () {
-              ref.read(subjectsProvider.notifier).refresh();
-              ref.read(modulesProvider.notifier).refresh();
-              ref.read(chaptersProvider.notifier).refresh();
-              ref.read(academicItemsProvider.notifier).refresh();
-            },
-          ),
-        ],
+      appBar: AppPageHeader(
+        title: 'Academics',
+        onRefresh: () async {
+          ref.read(subjectsProvider.notifier).refresh();
+          ref.read(modulesProvider.notifier).refresh();
+          ref.read(chaptersProvider.notifier).refresh();
+          ref.read(academicItemsProvider.notifier).refresh();
+        },
       ),
       body: SafeArea(
         child: SingleChildScrollView(

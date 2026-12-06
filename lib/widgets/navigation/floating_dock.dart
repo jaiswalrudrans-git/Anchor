@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/constants/dimens.dart';
+import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
 import '../../core/utils/haptics.dart';
 
@@ -299,7 +300,7 @@ class _FloatingDockState extends State<FloatingDock>
   }
 
   void _animateTo(int newIndex) {
-    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final disableAnimations = Motion.reduced(context);
 
     if (disableAnimations) {
       setState(() {

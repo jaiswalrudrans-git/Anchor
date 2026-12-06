@@ -5,6 +5,7 @@ import '../../../core/constants/dimens.dart';
 import '../../../core/constants/theme.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../providers/home_providers.dart';
+import '../../../widgets/notifications/reminder_time_sheet.dart';
 import '../../../widgets/quick_add/forms/todo_form_body.dart';
 
 /// Modal bottom sheet for adding a new to-do task.
@@ -36,6 +37,7 @@ class AddTodoSheet extends ConsumerStatefulWidget {
 class _AddTodoSheetState extends ConsumerState<AddTodoSheet> {
   final _titleController = TextEditingController();
   late DateTime _selectedDate;
+  TimeOfDay? _selectedTime;
   bool _isSubmitting = false;
 
   @override
@@ -59,7 +61,12 @@ class _AddTodoSheetState extends ConsumerState<AddTodoSheet> {
     setState(() => _isSubmitting = true);
 
     try {
-      await ref.read(todosProvider.notifier).addTodo(title, _selectedDate);
+      await ref.read(todosProvider.notifier).addTodo(
+            title,
+            _selectedDate,
+            remindTime:
+                _selectedTime != null ? formatTimeHHmm(_selectedTime!) : null,
+          );
       if (mounted) {
         Navigator.of(context).pop();
       }
@@ -115,7 +122,15 @@ class _AddTodoSheetState extends ConsumerState<AddTodoSheet> {
           TodoFormBody(
             titleController: _titleController,
             selectedDate: _selectedDate,
-            onDateChanged: (d) => setState(() => _selectedDate = d),
+            onDateChanged: (d) => setState(() {
+              _selectedDate = d;
+              if (_selectedTime != null &&
+                  ReminderTimeSheet.isPastForDate(d, _selectedTime!)) {
+                _selectedTime = null;
+              }
+            }),
+            selectedTime: _selectedTime,
+            onTimeChanged: (t) => setState(() => _selectedTime = t),
             onSubmit: _submit,
           ),
           const SizedBox(height: 24),

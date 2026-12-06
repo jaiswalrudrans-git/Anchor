@@ -42,7 +42,11 @@ class TestTodosNotifier extends TodosNotifier {
   Future<List<Todo>> build() async => todos;
 
   @override
-  Future<Todo?> addTodo(String title, DateTime date) async {
+  Future<Todo?> addTodo(
+    String title,
+    DateTime date, {
+    String? remindTime,
+  }) async {
     final item = Todo(
       id: 'todo-${DateTime.now().millisecondsSinceEpoch}',
       userId: 'test-user',
@@ -51,6 +55,7 @@ class TestTodosNotifier extends TodosNotifier {
       isCompleted: false,
       rolloverCount: 0,
       createdAt: DateTime.now(),
+      remindTime: remindTime,
     );
     todos.add(item);
     state = AsyncData(List.from(todos));
@@ -82,6 +87,7 @@ class TestAcademicItemsNotifier extends AcademicItemsNotifier {
     required String itemType,
     required DateTime dueDate,
     String? subjectId,
+    DateTime? remindAt,
   }) async {
     final item = AcademicItem(
       id: 'item-${DateTime.now().millisecondsSinceEpoch}',
@@ -92,6 +98,7 @@ class TestAcademicItemsNotifier extends AcademicItemsNotifier {
       subjectId: subjectId,
       isCompleted: false,
       createdAt: DateTime.now(),
+      remindAt: remindAt,
     );
     items.add(item);
     state = AsyncData(List.from(items));
@@ -131,6 +138,8 @@ class TestAllTransactionsNotifier extends AllTransactionsNotifier {
     required String title,
     required String category,
     required String txType,
+    String? goalId,
+    DateTime? txDate,
   }) async {
     final tx = ExpenseTransaction(
       id: 'tx-${DateTime.now().millisecondsSinceEpoch}',
@@ -139,7 +148,8 @@ class TestAllTransactionsNotifier extends AllTransactionsNotifier {
       title: title,
       category: category,
       txType: txType,
-      txDate: DateTime.now(),
+      txDate: txDate ?? DateTime.now(),
+      goalId: goalId,
     );
     txs.insert(0, tx);
     state = AsyncData(List.from(txs));
@@ -200,7 +210,7 @@ class TestHabitLogsNotifier extends HabitLogsNotifier {
   Future<List<HabitLog>> build() async => logs;
 
   @override
-  Future<void> toggleToday(String habitId) async {
+  Future<void> toggleToday(String habitId, {String? note}) async {
     final today = AppDateUtils.today();
     final idx = logs.indexWhere(
       (l) => l.habitId == habitId && AppDateUtils.dateOnly(l.logDate) == today,
@@ -214,6 +224,7 @@ class TestHabitLogsNotifier extends HabitLogsNotifier {
           userId: 'test-user',
           habitId: habitId,
           logDate: today,
+          note: note,
         ),
       );
     }

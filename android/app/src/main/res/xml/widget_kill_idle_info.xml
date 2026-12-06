@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="40dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:widgetCategory="home_screen"
+    android:initialLayout="@layout/widget_kill_idle"
+    android:previewLayout="@layout/widget_kill_idle"
+    android:description="@string/widget_kill_idle_desc"
+    android:updatePeriodMillis="1800000" />

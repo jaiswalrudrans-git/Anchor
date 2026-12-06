@@ -7,6 +7,7 @@ import '../../core/constants/theme.dart';
 import '../../core/utils/date_utils.dart';
 import '../../models/academic_item.dart';
 import '../../providers/academics_providers.dart';
+import '../quick_add/forms/assignment_form_body.dart';
 
 /// Modal sheet for editing an existing assignment.
 class EditAssignmentSheet extends ConsumerStatefulWidget {
@@ -32,6 +33,8 @@ class _EditAssignmentSheetState extends ConsumerState<EditAssignmentSheet> {
   late final TextEditingController _titleController;
   late DateTime _selectedDueDate;
   late String? _selectedSubjectId;
+  DateTime? _extraRemindAt;
+  String? _extraReminderError;
   bool _isSaving = false;
 
   @override
@@ -40,6 +43,7 @@ class _EditAssignmentSheetState extends ConsumerState<EditAssignmentSheet> {
     _titleController = TextEditingController(text: widget.item.title);
     _selectedDueDate = widget.item.dueDate;
     _selectedSubjectId = widget.item.subjectId;
+    _extraRemindAt = widget.item.remindAt;
   }
 
   @override
@@ -63,6 +67,10 @@ class _EditAssignmentSheetState extends ConsumerState<EditAssignmentSheet> {
   Future<void> _handleSave() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
+    if (_extraRemindAt != null && !_extraRemindAt!.isAfter(DateTime.now())) {
+      setState(() => _extraReminderError = 'Pick a future time');
+      return;
+    }
 
     setState(() => _isSaving = true);
     try {
@@ -73,6 +81,8 @@ class _EditAssignmentSheetState extends ConsumerState<EditAssignmentSheet> {
             title: title,
             dueDate: _selectedDueDate,
             subjectId: _selectedSubjectId,
+            remindAt: _extraRemindAt,
+            clearRemindAt: _extraRemindAt == null,
           );
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
@@ -249,6 +259,19 @@ class _EditAssignmentSheetState extends ConsumerState<EditAssignmentSheet> {
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 14),
+          AssignmentExtraReminderRow(
+            dueDate: _selectedDueDate,
+            extraRemindAt: _extraRemindAt,
+            onChanged: (dt) => setState(() {
+              _extraRemindAt = dt;
+              _extraReminderError =
+                  dt != null && !dt.isAfter(DateTime.now())
+                      ? 'Pick a future time'
+                      : null;
+            }),
+            errorText: _extraReminderError,
           ),
           const SizedBox(height: 20),
           ElevatedButton(

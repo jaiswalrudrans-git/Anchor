@@ -158,7 +158,7 @@ class CardWithProgressStroke extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final disableAnimations = MediaQuery.of(context).disableAnimations;
+    final disableAnimations = Motion.reduced(context);
 
     if (disableAnimations) {
       return RepaintBoundary(

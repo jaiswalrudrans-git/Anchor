@@ -11,6 +11,7 @@ import 'package:anchor/models/expense_settings.dart';
 import 'package:anchor/models/expense_transaction.dart';
 import 'package:anchor/providers/expenses_providers.dart';
 import 'package:anchor/screens/expenses/expenses_screen.dart';
+import 'package:anchor/screens/expenses/widgets/deck_cards/categories_card.dart';
 
 class FakeExpenseResetService extends ExpenseResetService {
   @override
@@ -68,6 +69,8 @@ class TestAllTransactionsNotifier extends AllTransactionsNotifier {
     required String category,
     required double amount,
     required String txType,
+    String? goalId,
+    DateTime? txDate,
   }) async {
     final newTx = ExpenseTransaction(
       id: 'tx-new',
@@ -76,7 +79,8 @@ class TestAllTransactionsNotifier extends AllTransactionsNotifier {
       category: category.trim(),
       amount: amount,
       txType: txType,
-      txDate: DateTime.now(),
+      txDate: txDate ?? DateTime.now(),
+      goalId: goalId,
     );
     _transactions = [newTx, ..._transactions];
     state = AsyncData(_transactions);
@@ -289,6 +293,10 @@ void main() {
           txDate: DateTime.now(),
         );
 
+        tester.view.physicalSize = const Size(800, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
         final settingsNotifier = TestExpenseSettingsNotifier(settings);
         final txNotifier = TestAllTransactionsNotifier([savedTx]);
 
@@ -316,6 +324,10 @@ void main() {
         expect(settingsNotifier._current!.totalSavings, 1000.0);
 
         // Perform swipe to delete
+        await tester.ensureVisible(
+          find.byKey(ValueKey('tx_dismiss_${savedTx.id}')),
+        );
+        await tester.pumpAndSettle();
         await tester.drag(
           find.byKey(ValueKey('tx_dismiss_${savedTx.id}')),
           const Offset(-500, 0),
@@ -387,15 +399,27 @@ void main() {
         await tester.tap(find.byKey(const Key('add_transaction_button')));
         await tester.pumpAndSettle();
 
-        // Shortened labels present: Spent, Received, Savings
-        expect(find.text('Spent'), findsOneWidget);
-        expect(find.text('Received'), findsOneWidget);
-        expect(find.text('Savings'), findsOneWidget);
+        // Shortened labels present: Spent, Received, Goal
+        final sheetFinder = find.byKey(const Key('add_transaction_sheet'));
+        expect(
+          find.descendant(of: sheetFinder, matching: find.text('Spent')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: sheetFinder, matching: find.text('Received')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: sheetFinder, matching: find.text('Goal')),
+          findsOneWidget,
+        );
 
-        // Select Savings -> shows helper caption
-        await tester.tap(find.text('Savings'));
+        // Select Goal -> shows goal selector
+        await tester.tap(
+          find.descendant(of: sheetFinder, matching: find.text('Goal')),
+        );
         await tester.pumpAndSettle();
-        expect(find.text('Move to savings'), findsOneWidget);
+        expect(find.text('Select Goal'), findsOneWidget);
 
         // Save button is initially disabled (empty amount)
         final saveBtnFinder = find.byKey(const Key('save_transaction_button'));
@@ -576,6 +600,108 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.text('Textbook Purchase'), findsOneWidget);
+          final testException = tester.takeException();
+          expect(testException, isNull);
+        },
+      );
+
+      testWidgets(
+        'CategoriesCard renders all 6 categories in 2x3 flex grid without clipping',
+        (tester) async {
+          tester.view.physicalSize = const Size(360, 640);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+
+          final txs = [
+            ExpenseTransaction(
+              id: 'tx-1',
+              userId: 'u',
+              title: 'Dinner',
+              category: 'Food',
+              amount: 486.0,
+              txType: 'spent',
+              txDate: DateTime.now(),
+            ),
+            ExpenseTransaction(
+              id: 'tx-2',
+              userId: 'u',
+              title: 'Metro',
+              category: 'Travel',
+              amount: 100.0,
+              txType: 'spent',
+              txDate: DateTime.now(),
+            ),
+            ExpenseTransaction(
+              id: 'tx-3',
+              userId: 'u',
+              title: 'Books',
+              category: 'College/Study',
+              amount: 25.0,
+              txType: 'spent',
+              txDate: DateTime.now(),
+            ),
+          ];
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                expenseResetServiceProvider.overrideWithValue(
+                  FakeExpenseResetService(),
+                ),
+                expenseSettingsProvider.overrideWith(
+                  () => TestExpenseSettingsNotifier(null),
+                ),
+                allTransactionsProvider.overrideWith(
+                  () => TestAllTransactionsNotifier(txs),
+                ),
+                monthSummariesProvider.overrideWith(
+                  () => TestMonthSummariesNotifier([]),
+                ),
+              ],
+              child: MaterialApp(
+                theme: AppTheme.darkTheme,
+                home: const MediaQuery(
+                  data: MediaQueryData(
+                    size: Size(360, 640),
+                    textScaler: TextScaler.linear(1.0),
+                  ),
+                  child: Scaffold(
+                    body: CategoriesCard(),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Verify all category amounts and percentages are rendered
+          expect(find.text('₹486'), findsOneWidget);
+          expect(find.text('80%'), findsOneWidget);
+          expect(find.text('₹100'), findsOneWidget);
+          expect(find.text('16%'), findsOneWidget);
+          expect(find.text('₹25'), findsOneWidget);
+          expect(find.text('4%'), findsOneWidget);
+
+          // Zero-spend items are rendered in Row 2
+          expect(find.text('₹0'), findsNWidgets(3));
+          expect(find.text('0%'), findsNWidgets(3));
+
+          // Footer total
+          expect(find.text('Total: ₹611.00'), findsOneWidget);
+
+          // Tapping Food category ring selects it
+          await tester.tap(find.text('₹486'));
+          await tester.pumpAndSettle();
+
+          // Footer updates to show selected category details and Clear button
+          expect(find.text('Clear'), findsOneWidget);
+          expect(find.textContaining('Food: ₹486.00'), findsOneWidget);
+
+          // Tapping Clear clears the selection
+          await tester.tap(find.text('Clear'));
+          await tester.pumpAndSettle();
+          expect(find.text('Clear'), findsNothing);
+
           final testException = tester.takeException();
           expect(testException, isNull);
         },

@@ -10,6 +10,7 @@ import 'package:anchor/models/expense_settings.dart';
 import 'package:anchor/models/expense_transaction.dart';
 import 'package:anchor/providers/expenses_providers.dart';
 import 'package:anchor/screens/expenses/expenses_screen.dart';
+import 'package:anchor/screens/expenses/widgets/wallet_deck.dart';
 
 class TestExpenseSettingsNotifier extends ExpenseSettingsNotifier {
   ExpenseSettings? _current;
@@ -50,6 +51,8 @@ class TestAllTransactionsNotifier extends AllTransactionsNotifier {
     required String category,
     required double amount,
     required String txType,
+    String? goalId,
+    DateTime? txDate,
   }) async {
     final newTx = ExpenseTransaction(
       id: 'tx-new',
@@ -58,7 +61,8 @@ class TestAllTransactionsNotifier extends AllTransactionsNotifier {
       category: category,
       amount: amount,
       txType: txType,
-      txDate: DateTime.now(),
+      txDate: txDate ?? DateTime.now(),
+      goalId: goalId,
     );
     _txs = [newTx, ..._txs];
     state = AsyncData(_txs);
@@ -144,9 +148,9 @@ void main() {
     closedAt: DateTime.now(),
   );
 
-  group('ExpensesScreen 4-Metric Header and Allowance Edit Tests', () {
+  group('ExpensesScreen Wallet Deck and Allowance Edit Tests', () {
     testWidgets(
-      'Header displays Allowance, Spent, Remaining, and Savings values',
+      'Wallet deck displays Card 1 This Month with Allowance and Spent values',
       (tester) async {
         await tester.pumpWidget(
           ProviderScope(
@@ -176,47 +180,13 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        // Check cards
-        expect(find.byKey(const Key('metric_card_allowance')), findsOneWidget);
-        expect(find.text('MONTHLY ALLOWANCE'), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byKey(const Key('metric_card_allowance')),
-            matching: find.text('₹10,000.00'),
-          ),
-          findsOneWidget,
-        );
-
-        expect(find.byKey(const Key('metric_card_spent')), findsOneWidget);
-        expect(find.text('SPENT THIS MONTH'), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byKey(const Key('metric_card_spent')),
-            matching: find.text('₹1,500.00'),
-          ),
-          findsOneWidget,
-        );
-
-        expect(find.byKey(const Key('metric_card_remaining')), findsOneWidget);
-        expect(find.text('REMAINING BALANCE'), findsOneWidget);
-        // (10000 + 3000) - (1500 + 0) = 11500
-        expect(
-          find.descendant(
-            of: find.byKey(const Key('metric_card_remaining')),
-            matching: find.text('₹11,500.00'),
-          ),
-          findsOneWidget,
-        );
-
-        expect(find.byKey(const Key('metric_card_savings')), findsOneWidget);
-        expect(find.text('SAVINGS LOCKER'), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byKey(const Key('metric_card_savings')),
-            matching: find.text('₹25,000.00'),
-          ),
-          findsOneWidget,
-        );
+        // Check Wallet Deck and Card 1
+        expect(find.byType(WalletDeck), findsOneWidget);
+        expect(find.text('This month'), findsOneWidget);
+        expect(find.text('Allowance'), findsOneWidget);
+        expect(find.text('Spent'), findsOneWidget);
+        expect(find.text('₹10,000.00'), findsOneWidget);
+        expect(find.text('₹1,500.00'), findsWidgets);
       },
     );
 
@@ -264,14 +234,8 @@ void main() {
         await tester.tap(find.byKey(const Key('save_allowance_button')));
         await tester.pumpAndSettle();
 
-        // Updated allowance shown in header
-        expect(
-          find.descendant(
-            of: find.byKey(const Key('metric_card_allowance')),
-            matching: find.text('₹15,000.00'),
-          ),
-          findsOneWidget,
-        );
+        // Updated allowance shown on card
+        expect(find.text('₹15,000.00'), findsOneWidget);
       },
     );
   });
@@ -313,6 +277,8 @@ void main() {
         expect(addBtn, findsOneWidget);
 
         // Tap to open sheet
+        await tester.ensureVisible(addBtn);
+        await tester.pumpAndSettle();
         await tester.tap(addBtn);
         await tester.pumpAndSettle();
 
@@ -350,6 +316,10 @@ void main() {
     testWidgets(
       'Displays transactions with category, date, amount, and delete confirmation works',
       (tester) async {
+        tester.view.physicalSize = const Size(800, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+
         final txNotifier = TestAllTransactionsNotifier([testCurrentTx1]);
 
         await tester.pumpWidget(
@@ -378,26 +348,16 @@ void main() {
         // Check transaction row contents
         expect(find.text('Textbooks'), findsOneWidget);
         expect(find.text('College/Study'), findsOneWidget);
-        expect(find.text('-₹1,500.00'), findsOneWidget);
+        expect(find.text('-₹1,500.00'), findsWidgets);
 
-        // Tap delete icon
-        await tester.tap(find.byKey(const ValueKey('delete_tx_tx-1')));
-        await tester.pumpAndSettle();
-
-        // Confirmation dialog appears
-        expect(find.text('Delete Transaction'), findsOneWidget);
-        expect(find.textContaining('Textbooks'), findsWidgets);
-
-        // Confirm delete
-        await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
+        // Swipe delete transaction
+        final dismissFinder = find.byKey(const ValueKey('tx_dismiss_tx-1'));
+        await tester.drag(dismissFinder, const Offset(-500, 0));
         await tester.pumpAndSettle();
 
         // Transaction removed, empty state shown
         expect(find.text('Textbooks'), findsNothing);
-        expect(
-          find.byKey(const Key('empty_transactions_state')),
-          findsOneWidget,
-        );
+        expect(find.text('No transactions this month'), findsOneWidget);
       },
     );
   });
@@ -442,17 +402,10 @@ void main() {
         // 1. + Log Transaction is HIDDEN
         expect(find.byKey(const Key('add_transaction_button')), findsNothing);
 
-        // 2. Closed month snapshot card is VISIBLE
-        expect(
-          find.byKey(const Key('closed_month_snapshot_card')),
-          findsOneWidget,
-        );
-        expect(find.text('CLOSED MONTH SNAPSHOT'), findsOneWidget);
-        expect(find.text('READ ONLY'), findsOneWidget);
-
-        // 3. Past transaction is visible but has NO delete button
+        // 2. Closed month deck shows month name and read-only ledger
         expect(find.text('Gym Membership'), findsOneWidget);
-        expect(find.byKey(const ValueKey('delete_tx_tx-past-1')), findsNothing);
+        // Dismissible is NOT present for past month (read-only)
+        expect(find.byKey(const ValueKey('tx_dismiss_tx-past-1')), findsNothing);
       },
     );
   });
@@ -495,7 +448,7 @@ void main() {
           find.byKey(ValueKey('history_month_card_$pastMonthKey')),
           findsOneWidget,
         );
-        expect(find.text('Carried to Savings'), findsOneWidget);
+        expect(find.text('Moved to General savings'), findsOneWidget);
 
         // Tap on the card
         await tester.tap(
@@ -504,10 +457,6 @@ void main() {
         await tester.pumpAndSettle();
 
         // Navigated to ledger for that past month
-        expect(
-          find.byKey(const Key('closed_month_snapshot_card')),
-          findsOneWidget,
-        );
         expect(find.text('Gym Membership'), findsOneWidget);
       },
     );

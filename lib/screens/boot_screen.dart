@@ -58,8 +58,7 @@ class _BootScreenState extends State<BootScreen>
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reduceMotion = Motion.reduced(context);
 
     Widget mark = const AnchorMark(size: 88.0);
 

@@ -120,6 +120,19 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color dangerSoft;
   final Color onDanger;
 
+  // Data Colors (independent of chosen accent)
+  final Color dataSpent;
+  final Color dataLeft;
+  final Color dataCaution;
+  final Color catFood;
+  final Color catTravel;
+  final Color catStudy;
+  final Color catGym;
+  final Color catPersonal;
+  final Color catGeneral;
+  final Color dataGoal;
+  final Color dataCredit;
+
   const AppPalette({
     required this.background,
     required this.card,
@@ -143,10 +156,33 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.danger,
     required this.dangerSoft,
     required this.onDanger,
+    required this.dataSpent,
+    required this.dataLeft,
+    required this.dataCaution,
+    required this.catFood,
+    required this.catTravel,
+    required this.catStudy,
+    required this.catGym,
+    required this.catPersonal,
+    required this.catGeneral,
+    required this.dataGoal,
+    required this.dataCredit,
   });
 
   /// Convenience getter determining whether the palette represents dark mode.
   bool get isDark => ContrastHelper.relativeLuminance(background) < 0.2;
+
+  /// Returns the corresponding category color token for a given category name.
+  Color categoryColor(String? category) {
+    if (category == null) return catGeneral;
+    final cat = category.trim().toLowerCase();
+    if (cat.contains('food')) return catFood;
+    if (cat.contains('travel') || cat.contains('transport')) return catTravel;
+    if (cat.contains('study') || cat.contains('college')) return catStudy;
+    if (cat.contains('gym') || cat.contains('diet')) return catGym;
+    if (cat.contains('personal') || cat.contains('recharge')) return catPersonal;
+    return catGeneral;
+  }
 
   factory AppPalette.light(AppAccent appAccent) {
     const cardBg = Color(0xFFF4F4F5);
@@ -166,8 +202,8 @@ class AppPalette extends ThemeExtension<AppPalette> {
       accent: accentCol,
       accentSoft: Color.alphaBlend(accentCol.withValues(alpha: 0.14), cardBg),
       onAccent: ContrastHelper.onAccent(accentCol),
-      selectedFill: const Color(0xFF111111),
-      onSelected: const Color(0xFFFFFFFF),
+      selectedFill: accentCol,
+      onSelected: ContrastHelper.onAccent(accentCol),
       disabledForeground: const Color(0x61111111),
       disabledFill: const Color(0x1F111111),
       scrim: const Color(0x99000000),
@@ -178,6 +214,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
       danger: dangerCol,
       dangerSoft: Color.alphaBlend(dangerCol.withValues(alpha: 0.14), cardBg),
       onDanger: const Color(0xFFFFFFFF),
+      dataSpent: const Color(0xFFE5484D),
+      dataLeft: const Color(0xFF14A77A),
+      dataCaution: const Color(0xFFE8A010),
+      catFood: const Color(0xFFF28A2E),
+      catTravel: const Color(0xFF1AA6B7),
+      catStudy: const Color(0xFF4C7DF0),
+      catGym: const Color(0xFF43B05C),
+      catPersonal: const Color(0xFFE0558F),
+      catGeneral: const Color(0xFF8E7CD8),
+      dataGoal: const Color(0xFFD9A21B),
+      dataCredit: const Color(0xFF5B5FE0),
     );
   }
 
@@ -227,6 +274,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
       danger: dangerCol,
       dangerSoft: Color.alphaBlend(dangerCol.withValues(alpha: 0.20), cardBg),
       onDanger: const Color(0xFFFFFFFF),
+      dataSpent: const Color(0xFFFF6B6F),
+      dataLeft: const Color(0xFF35D6A0),
+      dataCaution: const Color(0xFFF6BE45),
+      catFood: const Color(0xFFFFA45C),
+      catTravel: const Color(0xFF4FD1DD),
+      catStudy: const Color(0xFF7C9CFF),
+      catGym: const Color(0xFF6FD184),
+      catPersonal: const Color(0xFFFF86B5),
+      catGeneral: const Color(0xFFB7A8F5),
+      dataGoal: const Color(0xFFF3C453),
+      dataCredit: const Color(0xFF8A8EFF),
     );
   }
 
@@ -254,6 +312,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
     Color? danger,
     Color? dangerSoft,
     Color? onDanger,
+    Color? dataSpent,
+    Color? dataLeft,
+    Color? dataCaution,
+    Color? catFood,
+    Color? catTravel,
+    Color? catStudy,
+    Color? catGym,
+    Color? catPersonal,
+    Color? catGeneral,
+    Color? dataGoal,
+    Color? dataCredit,
   }) {
     return AppPalette(
       background: background ?? this.background,
@@ -278,6 +347,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
       danger: danger ?? this.danger,
       dangerSoft: dangerSoft ?? this.dangerSoft,
       onDanger: onDanger ?? this.onDanger,
+      dataSpent: dataSpent ?? this.dataSpent,
+      dataLeft: dataLeft ?? this.dataLeft,
+      dataCaution: dataCaution ?? this.dataCaution,
+      catFood: catFood ?? this.catFood,
+      catTravel: catTravel ?? this.catTravel,
+      catStudy: catStudy ?? this.catStudy,
+      catGym: catGym ?? this.catGym,
+      catPersonal: catPersonal ?? this.catPersonal,
+      catGeneral: catGeneral ?? this.catGeneral,
+      dataGoal: dataGoal ?? this.dataGoal,
+      dataCredit: dataCredit ?? this.dataCredit,
     );
   }
 
@@ -311,6 +391,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
       danger: Color.lerp(danger, other.danger, t)!,
       dangerSoft: Color.lerp(dangerSoft, other.dangerSoft, t)!,
       onDanger: Color.lerp(onDanger, other.onDanger, t)!,
+      dataSpent: Color.lerp(dataSpent, other.dataSpent, t)!,
+      dataLeft: Color.lerp(dataLeft, other.dataLeft, t)!,
+      dataCaution: Color.lerp(dataCaution, other.dataCaution, t)!,
+      catFood: Color.lerp(catFood, other.catFood, t)!,
+      catTravel: Color.lerp(catTravel, other.catTravel, t)!,
+      catStudy: Color.lerp(catStudy, other.catStudy, t)!,
+      catGym: Color.lerp(catGym, other.catGym, t)!,
+      catPersonal: Color.lerp(catPersonal, other.catPersonal, t)!,
+      catGeneral: Color.lerp(catGeneral, other.catGeneral, t)!,
+      dataGoal: Color.lerp(dataGoal, other.dataGoal, t)!,
+      dataCredit: Color.lerp(dataCredit, other.dataCredit, t)!,
     );
   }
 }

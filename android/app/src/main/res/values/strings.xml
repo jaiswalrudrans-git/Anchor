@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Anchor</string>
+    
+    <!-- Widget Titles (in order 1..12) -->
+    <string name="widget_today_tasks_title">Today\'s tasks</string>
+    <string name="widget_task_progress_title">Task progress</string>
+    <string name="widget_add_task_title">Add task</string>
+    <string name="widget_upcoming_exams_title">Upcoming exams</string>
+    <string name="widget_assignments_due_title">Assignments due</string>
+    <string name="widget_add_academic_title">Add assignment/exam</string>
+    <string name="widget_kill_idle_title">Kill Idle Time</string>
+    <string name="widget_expense_balance_title">Balance</string>
+    <string name="widget_spending_bar_title">Spending bar</string>
+    <string name="widget_add_expense_title">Add expense</string>
+    <string name="widget_habit_checklist_title">Habit checklist</string>
+    <string name="widget_habit_streaks_title">Streaks</string>
+
+    <!-- Legacy / Alternate Titles for backward compatibility -->
+    <string name="widget_progress_ring_title">Progress Ring</string>
+    <string name="widget_quick_add_title">Quick Add</string>
+    <string name="widget_academic_radar_title">Academic Radar</string>
+    <string name="widget_expenses_title">Expenses</string>
+    <string name="widget_habits_title">Habits</string>
+
+    <string name="widget_progress_ring_desc">Today\'s completed tasks circular progress ring.</string>
+    <string name="widget_quick_add_desc">Fast shortcuts to add tasks, assignments, exams, or expenses.</string>
+    <string name="widget_academic_radar_desc">Next 3 upcoming exams and assignment deadlines.</string>
+    <string name="widget_expenses_desc">Remaining monthly allowance and spending tracker.</string>
+    <string name="widget_habits_desc">Quick check-off for today\'s habits and streak counter.</string>
+
+    <!-- Widget Descriptions (in plain language) -->
+    <string name="widget_today_tasks_desc">List with checkboxes, tap to complete.</string>
+    <string name="widget_task_progress_desc">Circular progress ring with completed and total tasks.</string>
+    <string name="widget_add_task_desc">One tap shortcut to quickly create a new task.</string>
+    <string name="widget_upcoming_exams_desc">Next 3 upcoming exams with subject tags and dates.</string>
+    <string name="widget_assignments_due_desc">Next 3 assignment deadlines, with overdue indicators.</string>
+    <string name="widget_add_academic_desc">One tap shortcut to quickly add an academic item.</string>
+    <string name="widget_kill_idle_desc">Anti-procrastination focus launcher, unlocked when tasks are done.</string>
+    <string name="widget_expense_balance_desc">Remaining balance with spent and allowance summary.</string>
+    <string name="widget_spending_bar_desc">Visual spending tracker with threshold tones.</string>
+    <string name="widget_add_expense_desc">One tap shortcut to quickly record an expense.</string>
+    <string name="widget_habit_checklist_desc">Today\'s habits as tappable chips to check off.</string>
+    <string name="widget_habit_streaks_desc">Top habit streak counter and 7-day completion history.</string>
+
+    <!-- General States -->
+    <string name="widget_sign_in_required">Open Anchor to sign in</string>
+    <string name="widget_no_tasks">No tasks for today</string>
+    <string name="widget_all_done">All done for today!</string>
+    <string name="widget_no_academics">No upcoming exams or assignments</string>
+    <string name="widget_no_exams">No upcoming exams</string>
+    <string name="widget_no_assignments">No assignments due</string>
+    <string name="widget_no_habits">No habits set for today</string>
+    <string name="widget_no_allowance">Set your monthly allowance</string>
+    <string name="widget_kill_idle_ready">Kill Idle Time</string>
+    <string name="widget_kill_idle_sub">Ready to focus</string>
+</resources>

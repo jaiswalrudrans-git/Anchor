@@ -2,8 +2,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <application
         android:label="Anchor"
         android:name="${applicationName}"
@@ -44,7 +44,25 @@
                     android:scheme="io.execute.app"
                     android:host="login-callback" />
             </intent-filter>
+            <!-- Deep link filter for Anchor widgets and shortcuts -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="anchor" />
+            </intent-filter>
         </activity>
+
+        <!-- Native Flutter-free Widget Configuration Activity -->
+        <activity
+            android:name=".widgets.WidgetConfigurationActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
+            </intent-filter>
+        </activity>
+
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
             <intent-filter>
@@ -54,6 +72,11 @@
                 <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+
+        <!-- Notification small icon explicit reference to prevent resource stripping -->
+        <meta-data
+            android:name="io.anchor.app.notification_icon"
+            android:resource="@drawable/ic_stat_anchor" />
 
         <!-- FileProvider for OpenFilex default viewer -->
         <provider
@@ -65,6 +88,172 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/filepaths" />
         </provider>
+
+        <!-- ======================================================== -->
+        <!-- Anchor 12 Single-Purpose Home Screen Widgets             -->
+        <!-- ======================================================== -->
+
+        <!-- 1. Tasks: Today's tasks (4x2 resizable) -->
+        <receiver
+            android:name=".widgets.TodayTasksWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_tasks_info" />
+        </receiver>
+
+        <!-- 2. Tasks: Task progress (2x2) -->
+        <receiver
+            android:name=".widgets.TaskProgressWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_task_progress_info" />
+        </receiver>
+
+        <!-- 3. Tasks: Add task (1x1 and 2x1) -->
+        <receiver
+            android:name=".widgets.AddTaskWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_add_task_info" />
+        </receiver>
+
+        <!-- 4. Academics: Upcoming exams (4x2) -->
+        <receiver
+            android:name=".widgets.UpcomingExamsWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_upcoming_exams_info" />
+        </receiver>
+
+        <!-- 5. Academics: Assignments due (4x2) -->
+        <receiver
+            android:name=".widgets.AssignmentsDueWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_assignments_due_info" />
+        </receiver>
+
+        <!-- 6. Academics: Add assignment/exam (2x1) -->
+        <receiver
+            android:name=".widgets.AddAcademicWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_add_academic_info" />
+        </receiver>
+
+        <!-- 7. Focus: Kill Idle Time (2x1) -->
+        <receiver
+            android:name=".widgets.KillIdleWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_kill_idle_info" />
+        </receiver>
+
+        <!-- 8. Expenses: Balance (2x2) -->
+        <receiver
+            android:name=".widgets.ExpenseBalanceWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_expense_balance_info" />
+        </receiver>
+
+        <!-- 9. Expenses: Spending bar (4x1) -->
+        <receiver
+            android:name=".widgets.SpendingBarWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_spending_bar_info" />
+        </receiver>
+
+        <!-- 10. Expenses: Add expense (1x1 and 2x1) -->
+        <receiver
+            android:name=".widgets.AddExpenseWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_add_expense_info" />
+        </receiver>
+
+        <!-- 11. Habits: Habit checklist (4x2) -->
+        <receiver
+            android:name=".widgets.HabitChecklistWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_habit_checklist_info" />
+        </receiver>
+
+        <!-- 12. Habits: Streaks (2x2) -->
+        <receiver
+            android:name=".widgets.HabitStreaksWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_habit_streaks_info" />
+        </receiver>
+
+        <!-- RemoteViews service for Today's Tasks ListView -->
+        <service
+            android:name=".widgets.TodayTasksWidgetService"
+            android:permission="android.permission.BIND_REMOTEVIEWS"
+            android:exported="false" />
+
+        <!-- Broadcast receiver for Date, Time, TimeZone changes and Boot -->
+        <receiver
+            android:name=".widgets.WidgetDateChangeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

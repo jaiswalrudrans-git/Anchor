@@ -2,6 +2,12 @@ import 'package:flutter/foundation.dart';
 
 import 'model_helpers.dart';
 
+/// Account types supported by Anchor Expenses.
+abstract final class ExpenseAccount {
+  static const String debit = 'debit';
+  static const String credit = 'credit';
+}
+
 @immutable
 class ExpenseTransaction {
   final String id;
@@ -9,8 +15,11 @@ class ExpenseTransaction {
   final String title;
   final String category;
   final double amount;
-  final String txType; // 'spent' | 'received' | 'saved'
+  // 'spent' | 'received' | 'saved' | 'goal_in' | 'goal_out' | 'goal_bought' | 'credit_payment'
+  final String txType;
+  final String account; // 'debit' | 'credit'
   final DateTime txDate;
+  final String? goalId;
 
   const ExpenseTransaction({
     required this.id,
@@ -19,8 +28,18 @@ class ExpenseTransaction {
     required this.category,
     required this.amount,
     required this.txType,
+    this.account = ExpenseAccount.debit,
     required this.txDate,
+    this.goalId,
   });
+
+  bool get isCredit => account == ExpenseAccount.credit;
+  bool get isDebit => account != ExpenseAccount.credit;
+  bool get isCreditPurchase => isCredit && txType == 'spent';
+  bool get isCreditPayment => txType == 'credit_payment';
+
+  bool get isGoalRow =>
+      txType == 'goal_in' || txType == 'goal_out' || txType == 'goal_bought';
 
   ExpenseTransaction copyWith({
     String? id,
@@ -29,7 +48,9 @@ class ExpenseTransaction {
     String? category,
     double? amount,
     String? txType,
+    String? account,
     DateTime? txDate,
+    String? goalId,
   }) {
     return ExpenseTransaction(
       id: id ?? this.id,
@@ -38,19 +59,29 @@ class ExpenseTransaction {
       category: category ?? this.category,
       amount: amount ?? this.amount,
       txType: txType ?? this.txType,
+      account: account ?? this.account,
       txDate: txDate ?? this.txDate,
+      goalId: goalId ?? this.goalId,
     );
   }
 
   factory ExpenseTransaction.fromJson(Map<String, dynamic> json) {
+    final txType = json['tx_type'] as String;
+    final rawAccount = json['account'] as String?;
+    final account = rawAccount ??
+        (txType == 'credit_payment'
+            ? ExpenseAccount.credit
+            : ExpenseAccount.debit);
     return ExpenseTransaction(
       id: json['id'] as String,
       userId: json['user_id'] as String,
       title: json['title'] as String,
       category: json['category'] as String,
       amount: parseDouble(json['amount'], 0.0),
-      txType: json['tx_type'] as String,
+      txType: txType,
+      account: account,
       txDate: DateTime.parse(json['tx_date'] as String),
+      goalId: json['goal_id'] as String?,
     );
   }
 
@@ -62,7 +93,9 @@ class ExpenseTransaction {
       'category': category,
       'amount': amount,
       'tx_type': txType,
+      'account': account,
       'tx_date': txDate.toIso8601String(),
+      if (goalId != null) 'goal_id': goalId,
     };
   }
 
@@ -77,7 +110,9 @@ class ExpenseTransaction {
           category == other.category &&
           amount == other.amount &&
           txType == other.txType &&
-          txDate == other.txDate;
+          account == other.account &&
+          txDate == other.txDate &&
+          goalId == other.goalId;
 
   @override
   int get hashCode =>
@@ -87,5 +122,7 @@ class ExpenseTransaction {
       category.hashCode ^
       amount.hashCode ^
       txType.hashCode ^
-      txDate.hashCode;
+      account.hashCode ^
+      txDate.hashCode ^
+      goalId.hashCode;
 }

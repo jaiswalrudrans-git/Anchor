@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:window_manager/window_manager.dart';
@@ -16,6 +17,7 @@ import 'core/utils/app_log.dart';
 import 'screens/auth_screen.dart';
 import 'screens/boot_screen.dart';
 import 'screens/main_shell.dart';
+import 'services/widget_background_callback.dart';
 import 'widgets/error_state.dart';
 import 'widgets/responsive_container.dart';
 
@@ -60,6 +62,12 @@ Future<void> main() async {
       await FlutterDisplayMode.setHighRefreshRate();
     } catch (e) {
       AppLog.d('FlutterDisplayMode could not set high refresh rate: $e');
+    }
+
+    try {
+      await HomeWidget.registerInteractivityCallback(widgetBackgroundCallback);
+    } catch (e) {
+      AppLog.e('Failed to register HomeWidget interactivity callback', e);
     }
   }
 
@@ -268,8 +276,8 @@ class AuthGate extends ConsumerWidget {
       },
     );
 
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    Motion.logStartup(context);
+    final reduceMotion = Motion.reduced(context);
 
     return AnimatedSwitcher(
       duration: reduceMotion

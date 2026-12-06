@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/constants/dimens.dart';
+import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
 import '../brand/anchor_logo.dart';
 import 'floating_dock.dart';
@@ -138,7 +139,7 @@ class _FullSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final disableAnimations = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final disableAnimations = Motion.reduced(context);
     final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final rowHeight = textScale >= 1.3 ? 48.0 : AppDimens.sidebarItemHeight;
     const itemGap = AppDimens.sidebarItemGap;

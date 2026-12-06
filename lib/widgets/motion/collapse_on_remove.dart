@@ -48,7 +48,7 @@ class _CollapseOnRemoveState extends State<CollapseOnRemove>
   void didUpdateWidget(CollapseOnRemove oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isRemoved && !oldWidget.isRemoved) {
-      if (MediaQuery.of(context).disableAnimations) {
+      if (Motion.reduced(context)) {
         _controller.value = 0.0;
         widget.onComplete?.call();
       } else {

@@ -11,6 +11,7 @@ import '../../../providers/home_providers.dart';
 import '../../../widgets/empty_state.dart';
 import '../../../widgets/error_state.dart';
 import '../../../widgets/motion/pulse_ring.dart';
+import '../../../widgets/notifications/reminder_time_sheet.dart';
 import '../../../widgets/skeleton_box.dart';
 import 'card_progress_stroke.dart';
 import 'todo_item_row.dart';
@@ -27,6 +28,7 @@ class TodaysTasksCard extends ConsumerStatefulWidget {
 class _TodaysTasksCardState extends ConsumerState<TodaysTasksCard> {
   final _inputController = TextEditingController();
   DateTime _selectedDate = AppDateUtils.today();
+  TimeOfDay? _selectedTime;
 
   int? _prevCompleted;
   int? _prevTotal;
@@ -61,10 +63,16 @@ class _TodaysTasksCardState extends ConsumerState<TodaysTasksCard> {
     if (text.isEmpty) return;
 
     try {
-      await ref.read(todosProvider.notifier).addTodo(text, _selectedDate);
+      await ref.read(todosProvider.notifier).addTodo(
+            text,
+            _selectedDate,
+            remindTime:
+                _selectedTime != null ? formatTimeHHmm(_selectedTime!) : null,
+          );
       _inputController.clear();
       setState(() {
         _selectedDate = AppDateUtils.today();
+        _selectedTime = null;
       });
     } catch (e) {
       if (mounted) {
@@ -82,10 +90,27 @@ class _TodaysTasksCardState extends ConsumerState<TodaysTasksCard> {
       lastDate: DateTime(2100),
     );
     if (picked != null) {
+      final d = AppDateUtils.dateOnly(picked);
       setState(() {
-        _selectedDate = AppDateUtils.dateOnly(picked);
+        _selectedDate = d;
+        if (_selectedTime != null &&
+            ReminderTimeSheet.isPastForDate(d, _selectedTime!)) {
+          _selectedTime = null;
+        }
       });
     }
+  }
+
+  Future<void> _pickTime(BuildContext context) async {
+    final res = await ReminderTimeSheet.show(
+      context,
+      selectedDate: _selectedDate,
+      initialTime: _selectedTime,
+    );
+    if (res == null || !mounted) return;
+    setState(() {
+      _selectedTime = res.cleared ? null : res.time;
+    });
   }
 
   String _dateChipLabel() {
@@ -204,7 +229,7 @@ class _TodaysTasksCardState extends ConsumerState<TodaysTasksCard> {
           ),
           const SizedBox(height: AppDimens.space12),
 
-          // 2. Inline Task Input (Single add control with Date Selector)
+          // 2. Inline Task Input (Single add control with Date + Time Chips)
           Container(
             decoration: BoxDecoration(
               color: palette.cardRaised,
@@ -214,147 +239,172 @@ class _TodaysTasksCardState extends ConsumerState<TodaysTasksCard> {
                 width: AppDimens.hairline,
               ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Date Chip Selector (Today / Tomorrow / Pick date)
-                Padding(
-                  padding: const EdgeInsets.only(left: 6.0),
-                  child: PopupMenuButton<String>(
-                    tooltip: 'Change date',
-                    shape: RoundedRectangleBorder(
-                      borderRadius: AppDimens.borderRadiusSm,
-                      side: BorderSide(
-                        color: palette.border,
-                        width: AppDimens.hairline,
+                Row(
+                  children: [
+                    // TextField
+                    Expanded(
+                      child: TextField(
+                        key: const Key('home_quick_add_input'),
+                        controller: _inputController,
+                        textInputAction: TextInputAction.done,
+                        onSubmitted: (_) => _submitTask(),
+                        style: TextStyle(fontSize: 13, color: palette.textPrimary),
+                        decoration: InputDecoration(
+                          hintText: _inputHint(),
+                          hintStyle: TextStyle(
+                            fontSize: 13,
+                            color: palette.textMuted,
+                          ),
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 10,
+                          ),
+                          fillColor: Colors.transparent,
+                          filled: true,
+                        ),
                       ),
                     ),
-                    color: palette.cardRaised,
-                    onSelected: (val) {
-                      if (val == 'today') {
-                        setState(() => _selectedDate = AppDateUtils.today());
-                      } else if (val == 'tomorrow') {
-                        setState(() => _selectedDate = AppDateUtils.tomorrow());
-                      } else if (val == 'custom') {
-                        _pickDate(context);
-                      }
-                    },
-                    itemBuilder: (ctx) => [
-                      PopupMenuItem(
-                        value: 'today',
-                        child: Text(
-                          'Today',
-                          style: TextStyle(
-                            color: palette.textPrimary,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'tomorrow',
-                        child: Text(
-                          'Tomorrow',
-                          style: TextStyle(
-                            color: palette.textPrimary,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'custom',
-                        child: Text(
-                          'Pick date...',
-                          style: TextStyle(color: palette.accent, fontSize: 13),
-                        ),
-                      ),
-                    ],
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.card,
+
+                    // Accent Submit Button
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6.0),
+                      child: InkWell(
+                        key: const Key('home_quick_add_button'),
+                        onTap: _submitTask,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: palette.border,
-                          width: AppDimens.hairline,
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: palette.accent,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Icon(
+                            Icons.arrow_upward,
+                            size: 16,
+                            color: palette.onAccent,
+                          ),
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.calendar_today_outlined,
-                            size: 12,
-                            color: palette.textSecondary,
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8.0, 0.0, 8.0, 8.0),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      // Date Chip Selector (Today / Tomorrow / Pick date)
+                      PopupMenuButton<String>(
+                        tooltip: 'Change date',
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppDimens.borderRadiusSm,
+                          side: BorderSide(
+                            color: palette.border,
+                            width: AppDimens.hairline,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _dateChipLabel(),
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: palette.textPrimary,
+                        ),
+                        color: palette.cardRaised,
+                        onSelected: (val) {
+                          if (val == 'today') {
+                            setState(() {
+                              _selectedDate = AppDateUtils.today();
+                              if (_selectedTime != null &&
+                                  ReminderTimeSheet.isPastForDate(
+                                      _selectedDate, _selectedTime!)) {
+                                _selectedTime = null;
+                              }
+                            });
+                          } else if (val == 'tomorrow') {
+                            setState(() => _selectedDate = AppDateUtils.tomorrow());
+                          } else if (val == 'custom') {
+                            _pickDate(context);
+                          }
+                        },
+                        itemBuilder: (ctx) => [
+                          PopupMenuItem(
+                            value: 'today',
+                            child: Text(
+                              'Today',
+                              style: TextStyle(
+                                color: palette.textPrimary,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
-                          Icon(
-                            Icons.arrow_drop_down,
-                            size: 14,
-                            color: palette.textSecondary,
+                          PopupMenuItem(
+                            value: 'tomorrow',
+                            child: Text(
+                              'Tomorrow',
+                              style: TextStyle(
+                                color: palette.textPrimary,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          PopupMenuItem(
+                            value: 'custom',
+                            child: Text(
+                              'Pick date...',
+                              style: TextStyle(color: palette.accent, fontSize: 13),
+                            ),
                           ),
                         ],
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: palette.card,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: palette.border,
+                              width: AppDimens.hairline,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: 12,
+                                color: palette.textSecondary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _dateChipLabel(),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette.textPrimary,
+                                ),
+                              ),
+                              Icon(
+                                Icons.arrow_drop_down,
+                                size: 14,
+                                color: palette.textSecondary,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ),
 
-                // TextField
-                Expanded(
-                  child: TextField(
-                    key: const Key('home_quick_add_input'),
-                    controller: _inputController,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _submitTask(),
-                    style: TextStyle(fontSize: 13, color: palette.textPrimary),
-                    decoration: InputDecoration(
-                      hintText: _inputHint(),
-                      hintStyle: TextStyle(
-                        fontSize: 13,
-                        color: palette.textMuted,
+                      // Optional Time Chip next to Date Chip
+                      TaskTimeChip(
+                        selectedTime: _selectedTime,
+                        onTap: () => _pickTime(context),
+                        onClear: () => setState(() => _selectedTime = null),
                       ),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 10,
-                      ),
-                      fillColor: Colors.transparent,
-                      filled: true,
-                    ),
-                  ),
-                ),
-
-                // Accent Submit Button
-                Padding(
-                  padding: const EdgeInsets.only(right: 6.0),
-                  child: InkWell(
-                    key: const Key('home_quick_add_button'),
-                    onTap: _submitTask,
-                    borderRadius: BorderRadius.circular(6),
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: palette.accent,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Icon(
-                        Icons.arrow_upward,
-                        size: 16,
-                        color: palette.onAccent,
-                      ),
-                    ),
+                    ],
                   ),
                 ),
               ],

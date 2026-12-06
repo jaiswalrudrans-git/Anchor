@@ -1,6 +1,222 @@
 # Anchor App - Project Progress Log
 
-## Current Status: PC / Windows Docked Sidebar & Standalone Executable Packaging Complete — SHIP READY
+## Current Status: Phase 12 — Notifications V2 (Separate Timing, Snooze RemoteInput, 400-Alarm Budget) Complete
+
+### Phase 12: Notifications V2 — Separate Timing & Per-Item Reminders
+
+- **Per-Category Independent Timing & High-Importance Channels (`_v2`)**:
+  - Replaced legacy shared timing and quiet hours with 6 high-importance, public-visibility Android channels (`tasks_v2`, `plan_v2`, `academics_v2`, `habits_v2`, `expenses_v2`, `summary_v2`) and deleted legacy channels (`academics`, `habits`, `expenses`, `anchor_academic_reminders`).
+  - **Tasks**: Optional time chip (`Add time` / `6:00 PM ×`) in inline Today bar, Tomorrow inline input, `AddTodoSheet`, and `QuickAddSheet` via `ReminderTimeSheet` (past times greyed/unselectable for today). Task row bell opens the same picker; rescheduling and rollover clear `remind_time` (reschedule shows `Reminder cleared for the new date` with `Set time`).
+  - **Daily Plan**: Single morning notification at `morningTime` (default `08:00`) merging `Rollover alert` and `Morning plan` (or `Plan your day` / `Add task` nudge when empty), plus `Evening nudge` at `eveningTime` (default `20:00`, skipped when 0 tasks remain).
+  - **Academics**: Fixed exam times (day before 8:00 PM, morning of 8:00 AM) and assignment day-before 8:00 PM, plus optional per-assignment extra reminder (`remind_at`) with future validation and bell badge.
+  - **Habits**: Per-habit `Remind me` switch, start time (default `20:00`), optional 2–6 evenly spaced reminders until an `Until` time (rounded to 5 minutes, minimum 30 min spacing), scheduled only on the habit's `scheduled_days`, cancelled for today on check-off, and bundled under `anchor_habits_group`.
+  - **Expenses**: Daily `"Log today's spending"` reminder (default `21:00`, skipped when any debit or credit entry is logged today) and `Weekly spending summary` (default Sunday `20:00`: `₹X spent this week · Top: Cat P% · ₹Y left`).
+  - **Snooze (`RemoteInput`)**: `Snooze` action on tasks, habits, and daily expense reminders with chips (`10 min`, `15 min`, `30 min`, `1 hour`) and free-form input (`45`, `45m`, `1.5h`, `1h30`, etc., 1 min–12 hours; invalid input snoozes 10 min with `"Couldn't read that, snoozed 10 min"`), handled in headless background isolate `notificationBackgroundResponseHandler` alongside `Mark done`.
+
+- **Deterministic Non-Overlapping ID Ranges & 400-Alarm Budget (`lib/core/services/notification_scheduler.dart`)**:
+  - `100,000,000 – 189,999,999`: Academics (`slot 0` morningOf, `1` dayBefore, `4` overdue, `5` extra `remindAt`)
+  - `200,000,000 – 289,999,999`: Habits (7-day window × up to 6 repeats/day)
+  - `300,000,000 – 300,000,099`: Expenses daily (`+0..6`), Credit bill (`+10..11`), Weekly summary (`+20..26`)
+  - `400,000,000 – 489,999,999`: Timed tasks (30-day window)
+  - `500,000,000 – 500,999,999`: Daily plan morning & evening (7-day window)
+  - `600,000,000 – 689,999,999`: Snoozed notifications
+  - `999,999,990 – 999,999,999`: Test notifications
+  - `NotificationBudget`: Caps pending alarms at 400; today and tomorrow are always scheduled completely, then later days are added nearest-first.
+
+- **Database Migration (`supabase/migrations/009_notification_times.sql`) & One-Time App Migration**:
+  - Additive columns on `public.todos` (`remind_time time`), `public.academic_items` (`remind_at timestamptz`), and `public.habits` (`reminder_enabled`, `reminder_time`, `reminder_repeat_count`, `reminder_until`).
+  - One-time `notif_v2_migrated` migration preserves legacy expense and habit reminder settings, drops quiet hours and custom exam/assignment offsets, cancels old alarms, and re-syncs under `_v2` channels.
+
+- **Known Limitations**:
+  - Notification copy (e.g., weekly spending summary, morning plan) is computed at the last sync (app open/resume or data mutation). Opening the app at least once a week keeps the 7-day rolling window full.
+  - Windows remains a silent no-op for local notification scheduling; tasks/reminders created on PC ring on Android after syncing.
+
+---
+
+### Phase 11: Expenses Credit Account & Two-Way Straight-Line Wallet Deck Complete — ALL TESTS PASSING
+
+### Phase 11: Expenses Credit Account & Two-Way Straight-Line Card Swipe
+
+- **Two-Account Mental Model (`lib/models/expense_transaction.dart`, `lib/core/utils/credit_math.dart`, `lib/providers/expenses_providers.dart`)**:
+  - **Debit**: Debit card + cash together (all legacy transactions default to `account = 'debit'`).
+  - **Credit**: Separate credit card account. Credit purchases (`tx_type = 'spent'`, `account = 'credit'`) increase what you owe without reducing Debit remaining balance; bill payments (`tx_type = 'credit_payment'`, `account = 'credit'`) reduce both Debit remaining balance and what you owe.
+  - **Per-Month Accounting Formulas (date-only boundaries, history as single source of truth)**:
+    - `spentDebit` = sum of `spent` where `account = 'debit'`
+    - `creditTaken` = sum of `spent` where `account = 'credit'`
+    - `creditRepaid` = sum of `credit_payment`
+    - `carriedIn` = (all `creditTaken` before month $M$) $-$ (all `creditRepaid` before month $M$)
+    - `outstanding` = `carriedIn + creditTaken - creditRepaid` (negative = paid ahead)
+    - **Debit wallet outflow** = `spentDebit + creditRepaid` (used by remaining balance, safe pace, daily limit, month rollover leftover, and spending bar tones)
+    - **Category analysis** = `spentDebit + creditTaken` (never `credit_payment`, `saved`, `received`, or `goal_*`)
+
+- **Database Migration `supabase/migrations/008_credit_account.sql`**:
+  - Additive `account` column (`'debit' | 'credit'`, default `'debit'`) + index `(user_id, account, tx_date)` on `public.expense_transactions`.
+  - Relaxed `expense_transactions_tx_type_check` to include `'credit_payment'`, plus account/type consistency constraint.
+  - New `public.credit_settings` table (`user_id`, `credit_limit`, `bill_due_day`, `updated_at`) with owner-only RLS policies.
+  - Added `credit_taken`, `credit_repaid`, `credit_owed_end` columns (default `0`) to `public.expense_month_summaries`.
+
+- **`dataCredit` Theme Token (`lib/core/constants/theme.dart`)**:
+  - Light `#5B5FE0`, Dark `#8A8EFF` (verified $\ge 3:1$ contrast vs card faces across all 7 accents).
+
+- **5-Card Deck & Straight-Line Two-Way Swipe Choreography v2 (`lib/screens/expenses/widgets/wallet_deck.dart`, `wallet_deck_physics.dart`)**:
+  - Generic over $N$ cards: active month has 5 cards (`This month`, `Today`, `Credit`, `Categories`, `Goal`); past months have 3 (`This month`, `Credit`, `Categories`).
+  - Both swipe directions (right-to-left and left-to-right) advance forward to the next card along a **two-phase straight-line path** ($T = 0.55 \times W_{deck}$, zero arc, zero tilt/rotation, zero lift): Phase 1 ($p \in [0, 0.5)$) slides horizontally out at $y = 0, \text{scale} = 1$; paint order swaps at $p = 0.5$; Phase 2 ($p \in [0.5, 1]$) slides linearly back to center while interpolating $y$ and $\text{scale}$ to the back slot.
+  - Signed drag & fling support (`|x| >= 0.30T` or `|v| >= 600 dp/s`) across touch, mouse, trackpad pan-zoom, and horizontal scroll; `‹` chevron and `Left` arrow play the exact reverse.
+
+- **Log Form, Ledger, History & Credit Bill Notifications**:
+  - Top `Debit | Credit` toggle persisted via `last_account` in `SharedPreferences` (shared across `AddTransactionSheet` and `QuickAddSheet`).
+  - `MonthlyLedgerTab`: `All | Debit | Credit` filter chips synced with `CategoriesCard`, credit badges, `on credit` micro-labels, `Bill` chips, day header credit suffix, and paid-ahead delete confirmation.
+  - `ExpensesHistoryTab`: shows `Credit taken`, `Credit paid`, and `Still owed at month end` when credit activity exists.
+  - Notifications: optional `Credit bill reminder` toggle (default off) scheduling 2 days before and on `bill_due_day` when `outstanding > 0`; daily expense smart skip counts credit entries.
+
+---
+
+### Phase 10: Expenses Wallet Deck Overhaul, DataColors Palette & Windows Motion Settings
+
+- **Card-Over-Card Slide Physics (`lib/screens/expenses/widgets/wallet_deck.dart`)**:
+  - Replaced legacy throw-away animation with Google/Samsung Wallet card-over-card slide feel.
+  - Forward transition: front card slides along $x(p) = \pm W_{max} \sin(\pi p)$, swaps paint order at $p = 0.5$ under the rising next card, and tucks behind to resting slot 3/2 at center. Reverse for backward transition.
+  - Continuous drag following with `p = asin(|dx| / Wmax) / pi`, releasing into spring simulation (`stiffness: 260.0`, `damping: 25.0`) with interactive mid-flight re-grab.
+  - Full desktop input support: mouse drag via `HorizontalDragGestureRecognizer` (`supportedDevices: touch, mouse, stylus, trackpad`), horizontal trackpad/wheel swipe with 350 ms cooldown via `PointerScrollEvent`, and left/right keyboard arrows.
+
+- **Desktop Layering and Clipping**:
+  - Deck container strictly wrapped in `ClipRect` and `RepaintBoundary` within the normal layout flow. Cards never paint outside the deck area or bleed over the header, segmented toggle, or ledger.
+  - Avoids `Opacity` and `saveLayer` inside the deck stack; uses `RepaintBoundary` on cards and blends dark scrim colors directly to guarantee steady 120 Hz performance.
+
+- **Windows & Desktop Motion Disabling Fix (`lib/core/constants/motion.dart`)**:
+  - **The Root Cause**: On Windows desktop, accessibility settings often set `disableAnimations` to `true` by default, which silenced all animations across the app.
+  - **The Fix**: Replaced all direct reads of `MediaQuery.disableAnimations` across the codebase with `Motion.reduced(context)`.
+  - Added 3-way `MotionMode` (`full`, `reduced`, `system`) with persistent storage (`motion_mode` in `SharedPreferences`, defaulting to `full`).
+  - Added user control under `ANIMATIONS` in `ProfileMenu` (`Full | Reduced | System`).
+  - Reduced motion mode plays a short 160 ms straight slide.
+
+- **Consistent `DeckCardFrame` Architecture (`deck_card_frame.dart`)**:
+  - Unified frame across all 4 cards (This Month, Today, Categories, Goal) with width derived from `LayoutBuilder` (max 440 dp, aspect ratio 1.586, clamped 190–240 dp, radius 24, padding 16–20 dp).
+  - Subtle dark mode tint blending (14% on dark, 10% on light) with 1 px 30% alpha border and delicate background arc watermark (`CardArcPatternPainter`).
+  - Responsive layout: Details column rows use `Expanded` and compact shrinkWrap controls, completely preventing RenderFlex overflow at 360x640 mobile viewports under 1.3 text scale.
+
+- **DataColors Palette in `theme.dart`**:
+  - Added 10 high-contrast data tokens (`dataSpent`, `dataLeft`, `dataCaution`, `catFood`, `catTravel`, `catStudy`, `catGym`, `catPersonal`, `catGeneral`, `dataGoal`) to `AppPalette` in both Light and Dark modes.
+  - Added `categoryColor(String? category)` helper.
+  - Cleaned up legacy `accentDeep`/`onAccentDeep` and fixed `selectedFill` in light mode to use `accentCol` (eliminating the black segmented toggle bug).
+
+- **Self-Explaining Rings & Modal Sheets**:
+  - **This Month & Today**: 104 dp two-segment ring (`TwoSegmentProgressRing`) with 4° gap, clockwise spent sweep, left/caution balance sweep, and compact currency center. Legend dots and safe daily pace indicator.
+  - **Categories Card**: 3x2 grid filling the card (60 dp rings, stroke 6), `Month | Week` toggle, tap-to-select with 1.12 scale, 40% dimming of unselected rings, and ledger filter synchronization.
+  - **Goal Card**: 104 dp `dataGoal` ring, quick-add chips (`+₹100`, `+₹500`, `+₹1,000`), and `All goals` button.
+  - **MonthDetailsSheet**: Weekly spending 4–5 bar chart with current week highlight, metrics grid, and top 3 expenses.
+  - **TodayDetailsSheet**: Daily limit progress bar, `+ Log` button, and today's transactions list with swipe/hover delete.
+
+- **Supabase Migration `007_savings_goals.sql`**:
+  - Verified executed in Supabase production: General savings goals created for all existing user accounts (`general_goals_created = 2`).
+
+- **Verification & Test Status**:
+  - `dart analyze`: **0 issues found** (100% clean).
+  - `flutter test test/guards/`: **9/9 passed** (Zero hardcoded colors, dark surface compliant).
+  - `flutter test test/expenses_widget_test.dart`: **7/7 passed**.
+  - `flutter test test/expenses_polish_test.dart`: **11/11 passed**.
+  - `flutter test test/expenses_redesign_test.dart`: **26/26 passed**.
+  - `flutter test test/widget_sync_test.dart` & `test/habits_widget_test.dart`: **31/31 passed**.
+
+---
+
+### Phase 9: Universal Shared Page Header (`AppPageHeader`)
+
+- **Root Cause & Visual Alignment Fix (`lib/widgets/layout/app_page_header.dart`)**:
+  - **The Problem**: Refresh icon and profile avatar were floating near the middle of page headers (~55% width) or missing entirely (Expenses had no avatar), with inconsistent spacing, alignment, and per-page ad-hoc implementations across the four main tabs (`Home`, `Academics`, `Expenses`, `Habits`).
+  - **Universal Sizing Architecture**: Sized from actual available width (`LayoutBuilder` / `MediaQuery`), never fixed offsets or arbitrary centering. Implements `PreferredSizeWidget` with responsive height tokens: 56 dp (compact), 60 dp (medium), 64 dp (expanded), 48 dp (short screens < 480 dp), with text-scale-aware scaling clamped between 0.85 and 1.3.
+  - **Zero Safe Area Padding on Windows Desktop**: Automatic status bar inset handling via `SafeArea(bottom: false)`, with 0 top inset on Windows.
+  - **Content Margin Alignment & Centering**: Outer container centers within max 1200 dp with matching horizontal content padding: 16 dp (compact < 600 dp), 24 dp (medium 600–899 dp), 32 dp (expanded $\ge 900$ dp).
+
+- **Strict Right-to-Left Action Slots & Visual Boundary Compensation**:
+  - **Fixed Slot Order (Right to Left)**:
+    1. **Profile Avatar (Rightmost)**: 36 dp circular avatar inside 44 dp minimum tap target, opens `ProfileMenu.show(context)` on tap with tooltip "Profile and appearance".
+    2. **Refresh Button**: 22 dp icon inside 44 dp minimum tap target with 600 ms single-turn rotating animation (`Curves.easeOutCubic`) and tooltip "Refresh".
+    3. **Page-Specific Actions**: Optional actions (e.g. `+ New Habit` on Habits).
+  - **Negative Visual Compensation**: 44 dp `IconButton` and 44 dp avatar tap targets have 11 dp and 4 dp of touch inset respectively. Using `OverflowBox(minWidth: 44, minHeight: 44, maxWidth: 44, maxHeight: 44)` inside exact-sized layout boxes (22 dp for refresh icon, 36 dp for avatar) allows the visible glyph and circle edges to directly define the layout bounds. The avatar's right edge aligns flush to the content right margin, and the refresh icon sits exactly 8 dp to the left of the avatar across all tabs.
+  - **Adaptive Action Collapse (`AppHeaderAction` & `AppHeaderScope`)**: When available header width minus actions width is $< 120$ dp (e.g. 320 dp mobile at 1.3 text scale), labeled actions collapse to a 40x40 icon-only button with tooltip, ensuring page titles never overlap or cause layout overflows.
+  - **Desktop Keyboard Shortcuts**: `CallbackShortcuts` wrapping `Focus(autofocus: true)` provides global `Ctrl+R` and `F5` refresh shortcuts.
+
+- **Design System Tokens (`lib/core/constants/dimens.dart`)**:
+  - `headerHeightCompact` (56.0), `headerHeightMedium` (60.0), `headerHeightExpanded` (64.0), `headerHeightShort` (48.0).
+  - `headerAvatarSize` (36.0), `headerAvatarTapSize` (44.0).
+  - `headerRefreshIconSize` (22.0), `headerRefreshTapSize` (44.0).
+  - `headerActionHeight` (40.0), `headerActionGap` (8.0).
+  - `headerTitleCollapseThreshold` (120.0).
+
+- **Screen Integrations**:
+  - `lib/screens/home/home_screen.dart`: Integrated `AppPageHeader(title: 'Home', onRefresh: _handleRefresh, avatarKey: Key('home_profile_avatar_button'))`.
+  - `lib/screens/academics/academics_screen.dart`: Integrated `AppPageHeader(title: 'Academics', onRefresh: ...)`.
+  - `lib/screens/expenses/expenses_screen.dart`: Integrated `AppPageHeader(title: 'Expenses', onRefresh: ..., refreshKey: Key('expenses_refresh_button'))`.
+  - `lib/screens/habits/habits_screen.dart`: Integrated `AppPageHeader(title: 'Habits', actions: [AppHeaderAction(...)], onRefresh: ...)`.
+  - `lib/widgets/responsive/page_top_bar.dart`: Converted to lightweight backwards-compatible delegate pointing to `AppPageHeader`.
+
+- **Automated Verification & Golden Suite**:
+  - `test/app_page_header_test.dart`: **68/68 PASSED**
+    - Matrix tests across 7 viewports (`320x568`, `360x640`, `412x915`, `600x960`, `768x1024`, `1280x800`, `1920x1080`) $\times$ 2 text scales (1.0, 1.3) $\times$ 4 tabs = 56 tests.
+    - Cross-tab slot consistency test: pixel coordinates of refresh button and profile avatar match across all tabs.
+    - Adaptive collapse & title truncation tests.
+    - Live window resize tests (599 $\to$ 600 $\to$ 900 $\to$ 1280 dp).
+    - Interactive controls, `ProfileMenu` popover/sheet, 600 ms refresh rotation animation, and `Ctrl+R` shortcuts.
+    - 4 Golden snapshot tests in `test/goldens/` (360 dp light Iris, 360 dp dark Jade, 1280 dp light Iris, 1280 dp dark Jade).
+  - `test/expenses_widget_test.dart` & `test/expenses_polish_test.dart`: **18/18 PASSED**.
+  - `test/guards/` (`no_hardcoded_colors_test.dart` & `dark_surfaces_test.dart`): **100% PASSED** (0 hardcoded colors, dark theme compliant).
+  - `dart analyze`: **0 issues found** (100% clean).
+
+---
+
+### Phase 8: Expenses Redesign & Savings Goals ("Dream Buys") Overhaul
+
+- **Interactive Wallet-Style Stacked Deck of 4 Cards (`lib/screens/expenses/widgets/wallet_deck.dart`)**:
+  - Replaced the 4 static summary boxes and progress bar with an interactive stacked deck featuring continuous spring physics (`SpringSimulation`), drag rotation/translation, fling completion, dots indicator (`Key('wallet_deck_dot_$i')`), swipe gestures on touch, mouse wheel and left/right chevrons on desktop, and arrow key navigation.
+  - **120 Hz Optimized**: Avoids `Opacity` and `saveLayer` inside the deck; uses `RepaintBoundary` around cards and blends scrim colors directly over card backgrounds.
+  - **Card 1: This Month (`this_month_card.dart`)**: Animated progress ring (`CardProgressRing`), dynamic status chip ("On Track", "Over Budget", "Tight"), safe daily pace indicator, and monthly budget quick edit (`Key('edit_allowance_button')`).
+  - **Card 2: Today (`today_card.dart`)**: Today's spent amount vs dynamic daily limit (`(monthlyBudget - spentBeforeToday) / daysRemainingInMonth`), category mini-chips for today's logs, and safe balance status.
+  - **Card 3: Categories (`categories_card.dart`)**: 2x2 grid of mini category progress rings with percentage of total spend; tapping any ring filters the ledger tab to that category.
+  - **Card 4: Goal / "Dream Buy" (`goal_card.dart`)**: Featured savings goal card showing progress bar, target vs saved amount, days to target, and quick actions ("+ Add Money", "Mark as Bought", and "+ Create Dream Buy" empty state).
+  - **Closed Past Months**: Automatically collapses deck to 2 cards (This Month summary + Categories mini-rings) and hides the "+ Log" header action.
+
+- **Savings Goals ("Dream Buys") (`lib/models/savings_goal.dart`, `lib/screens/expenses/widgets/goals_sheet.dart`)**:
+  - Replaced Savings Locker with a full multi-goal system:
+    - Target amounts, saved amounts, priority, target dates, and emoji icons.
+    - 1 featured goal pinned to Card 4 on the deck.
+    - Manual allocation modal ("+ Add Money") allowing users to transfer from General Savings or add directly.
+    - Safety confirmation dialog on withdrawals ("Take out ₹X?").
+    - "Mark as Bought": celebrated completion that records a neutral ledger row (`tx_type = 'goal_bought'`) without reducing remaining monthly budget.
+    - Goal deletion safely returns accumulated funds to the user's General Savings goal.
+
+- **Amount-First Smart Logging (`lib/screens/expenses/widgets/add_transaction_sheet.dart`, `lib/core/utils/category_guesser.dart`)**:
+  - Focuses immediately on a 32 sp bold amount input with autofocus and Indian digit grouping (`IndianGroupingInputFormatter`).
+  - **CategoryGuesser**:
+    - Precedence: Exact matches from user's last 90 days transaction history override default keywords.
+    - Common Indian items dictionary (`chai`, `samosa`, `biryani`, `swiggy`, `zomato`, `metro`, `auto`, `ola`, `uber`, `recharge`, `wifi`, `textbook`, `xerox`, etc.).
+    - Multi-item connector parsing (`and`, `+`, `&`, `,`): distinguishes single-category combos from multi-category mixed carts (`Food and College/Study`).
+    - Visual `Auto` badge when guessed; user tap switches to manual category pill selection.
+  - **Recent Items Chips (`lib/core/utils/recent_items_helper.dart`)**:
+    - Surfaces 4–5 most frequent and recent items from the past 90 days as 1-tap chips pre-filling title, category, and average amount.
+
+- **Simplified Ledger & Visual Polish (`lib/screens/expenses/widgets/monthly_ledger_tab.dart`)**:
+  - Slim 56 dp rows with large amount display, category caption (no clock time), and color-coded status.
+  - Touch swipe-to-delete (`Key('tx_dismiss_${tx.id}')`) with unmount-safe SnackBar Undo and atomic goal balance restoration.
+  - Desktop hover delete button.
+  - Filter chip banner when arriving from Categories card tap, with 1-tap dismissal ("Clear filter").
+  - `MonthSelector` title and card stat rows wrapped in `Flexible` + `TextOverflow.ellipsis` to support narrow 320x568 viewports and 1.3x text scaling with 0 overflows.
+
+- **Database Migration (`supabase/migrations/007_savings_goals.sql`)**:
+  - Idempotent migration adding `public.savings_goals` table with RLS policies, indices, and constraints.
+  - Extended `expense_transactions.goal_id` and updated `expense_transactions_tx_type_check` to support `goal_in`, `goal_out`, and `goal_bought`.
+  - Migrated legacy `expense_settings.total_savings` into a default `'General'` savings goal.
+  - Atomic PostgreSQL RPC functions: `goal_add`, `goal_take_out`, `goal_move`, `goal_mark_bought`, `goal_delete`, `goal_reverse_transaction`.
+
+- **Design System & Zero Hardcoded Colors**:
+  - Added semantic tokens `accentDeep` and `onAccentDeep` to `AppPalette` in `theme.dart` across all 7 accent palettes in both light and dark themes.
+  - Verified 100% compliance with `test/guards/no_hardcoded_colors_test.dart` and `test/guards/dark_surfaces_test.dart`.
+
+- **Automated Verification**:
+  - Full automated suite: **69/69 passed** across all expenses, quick add, polish, guards, and redesign tests (`test/expenses_redesign_test.dart`, `test/expenses_unit_test.dart`, `test/expenses_widget_test.dart`, `test/expenses_polish_test.dart`, `test/guards/`, `test/quick_add_test.dart`).
+  - **0 issues found** on `dart analyze`.
+
+---
 
 ### Phase 7: PC / Windows Docked Sidebar & Standalone Installer Packaging
 
@@ -759,6 +975,216 @@
   - `test/academics_polish_test.dart`: **11/11 PASSED** (urgency thresholds, pill labels, deadline fill fractions, assignment grouping, exam completion & filtering, studied math & rollback, responsive layouts at 360x640, 800x1000, 1280x800 with text scale 1.3).
   - Total test suite: **214 unit, widget, and guard tests** passing across 21 test files with 0 failures.
   - `flutter analyze`: **0 issues found** (clean).
+
+---
+
+### 9. Phase 9 Summary: Notifications Overhaul
+
+#### Overview & Scope
+Complete overhaul of the Anchor notification system on Android (safely non-operational on Windows, web, and other desktop/unsupported targets). The system introduces:
+- A friendly adaptive pre-permission bottom sheet after sign-in once the Home screen is displayed.
+- Academic reminders for exams and assignments with configurable timing offsets (Morning of, Evening before, 1 day, 2 days, 3 days, 1 week before) and an overdue assignment nudge.
+- Per-habit reminders with custom time picker, weekday selector chips, smart skip when already checked in today, and inbox-style grouping for habits sharing the same reminder time slot.
+- Daily expense reminder with custom time picker and smart skip when at least one transaction was logged today.
+- Quiet hours shifting logic: shifting reminder times to after the quiet window (handles both same-day windows like 13:00–15:00 and overnight windows like 22:00–07:00).
+- Unified Notifications settings page accessible from ProfileMenu (above Sign out) and from dismissible gentle hint banners in Habits and Expenses screens.
+- Resilient scheduling across app restarts, device reboots, and timezone changes; clean cancellation of all reminders on sign-out.
+- Automated static verification script (`tool/check_notifications_setup.dart`), comprehensive unit tests, and widget tests.
+
+---
+
+#### 1. Platform Setup & Manifest Verification
+- **Android Manifest (`android/app/src/main/AndroidManifest.xml`)**:
+  - `POST_NOTIFICATIONS` (Android 13+).
+  - `RECEIVE_BOOT_COMPLETED` (reschedules alarms on reboot).
+  - `VIBRATE` (haptics and notification vibrations).
+  - `SCHEDULE_EXACT_ALARM` (Android 12+).
+  - **Removed**: `USE_EXACT_ALARM` (forbidden by Google Play policies unless app is an alarm clock/calendar app).
+  - **Broadcast Receivers registered**:
+    - `com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver`
+    - `com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver`
+    - `com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver`
+- **Proguard Rules (`android/app/proguard-rules.pro`)**:
+  - Keep rules for `com.dexterous.flutterlocalnotifications.**` and `com.google.gson.**` to prevent release build minification crashes.
+- **Static Verification Script (`tool/check_notifications_setup.dart`)**:
+  - Asserts presence of required permissions, receivers, desugaring in `build.gradle.kts`, Proguard keep rules, and notification small icon declarations. Passed cleanly.
+
+---
+
+#### 2. Stable Notification ID Scheme & Collision Guarantee
+Deterministic 31-bit non-colliding integer IDs partitioned across clear domains:
+
+| Category | Range | ID Formula |
+|---|---|---|
+| **Academics** | `100,000,000` – `199,999,999` | `100,000,000 + (hash(itemId) % 1,000,000) * 10 + offset.index` |
+| **Habits (Individual)** | `200,000,000` – `289,999,999` | `200,000,000 + (hash(habitId) % 1,000,000) * 10 + weekday` |
+| **Habits (Grouped Slot)** | `290,000,000` – `299,999,999` | `290,000,000 + (slotMinuteOfDay * 10) + weekday` |
+| **Expenses (Daily)** | `300,000,000` – `300,000,007` | `300,000,000 + weekday` |
+| **Test Notification** | `999,999,999` | Static ID `999,999,999` |
+
+---
+
+#### 3. SharedPreferences & Cloud Sync Keys
+
+| Preference Key | Type | Default Value | Description |
+|---|---|---|---|
+| `notif_settings_json` | String (JSON) | Spec defaults | Complete serialized `NotificationSettings` payload |
+| `notif_permission_status` | String | `'notAsked'` | Permission state: `'notAsked'`, `'granted'`, `'denied'`, `'permanentlyDenied'`, `'systemOff'` |
+| `notif_pre_prompt_dismissed` | Bool | `false` | True when user dismissed pre-permission sheet |
+| `notif_pre_prompt_dismissed_at` | Int | `0` | Epoch timestamp of last dismissal (7-day cooldown) |
+| `notif_last_synced_timezone` | String | `''` | Last synced timezone name (triggers resync if changed) |
+| `notif_dismissed_hint_habits` | Bool | `false` | Dismissal state of the Habits screen hint banner |
+| `notif_dismissed_hint_expenses` | Bool | `false` | Dismissal state of the Expenses screen hint banner |
+
+*Note*: In addition to SharedPreferences, settings are best-effort mirrored to Supabase `user_metadata['notification_settings']` on update and restored on sign-in.
+
+---
+
+#### 4. Notification Channels & Routing (Deep Links)
+- **Channels**:
+  - `academics`: Name: "Academics", Description: "Reminders for assignments and exams", High importance.
+  - `habits`: Name: "Habits", Description: "Daily reminders for your habits", High importance.
+  - `expenses`: Name: "Expenses", Description: "Daily reminder to log expenses", High importance.
+- **Deep Link Dispatcher (`NotificationRouter`)**:
+  - `anchor://academics`: Opens Academics tab.
+  - `anchor://habits`: Opens Habits tab.
+  - `anchor://expenses`: Opens Expenses tab.
+  - `anchor://home`: Opens Home tab.
+  - `anchor://quickadd?type=expense`: Opens Expenses tab and immediately presents Quick Add sheet with `Expense` selected.
+  - `anchor://quickadd?type=todo`: Opens Home tab and presents Quick Add sheet with `To-do` selected.
+
+---
+
+#### 5. Section 7 Manual Device Verification Checklist (for Physical Testing)
+
+- [ ] **1. Clean Install / First Launch**:
+  - Sign in on a clean Android 13+ device/emulator.
+  - Confirm the pre-permission sheet appears once the Home screen is displayed.
+  - Tap "Maybe later" -> confirm sheet closes and no system dialog appears.
+  - Verify the 7-day cooldown: reopen app -> confirm sheet does not reappear.
+  - Go to Profile -> Notifications -> tap "Enable notifications" -> confirm system permission dialog appears.
+  - Tap "Allow" -> confirm status changes to "Active" with green accent dot.
+- [ ] **2. Academic Reminders**:
+  - Create an assignment due tomorrow.
+  - In Notifications settings, confirm "Evening before" is selected with evening time set to a few minutes ahead.
+  - Wait for notification -> verify title, body, and tap opens Academics tab.
+  - Create an exam due in 3 days. Verify reminder schedules at configured time.
+  - Mark assignment as done -> verify scheduled notification is cancelled (`Dump scheduled notifications` shows it removed).
+- [ ] **3. Habit Reminders & Smart Skip**:
+  - Create Habit A and Habit B, both set to current weekday at 5 minutes in the future.
+  - Verify grouped inbox notification is scheduled.
+  - Mark Habit A as done in app before trigger time.
+  - Wait for trigger time -> confirm notification only prompts for Habit B.
+  - Mark Habit B as done as well -> confirm notification is skipped entirely for today.
+- [ ] **4. Expense Reminder & Smart Skip**:
+  - Set daily expense reminder for a few minutes ahead.
+  - Verify notification is scheduled.
+  - Log an expense transaction in the app.
+  - Verify the notification for today is immediately cancelled/skipped and next-fire is tomorrow.
+- [ ] **5. Quiet Hours**:
+  - Set quiet hours from 22:00 to 07:00.
+  - Schedule an evening habit reminder at 23:00 -> verify next-fire is shifted to 07:00 next morning.
+- [ ] **6. Battery & OEM Optimization**:
+  - In Notifications settings, scroll to "Battery & Delivery Guide".
+  - Tap brand chips (Samsung, Xiaomi, OnePlus, Pixel, Oppo/Vivo) -> confirm tailored battery optimization instructions display.
+- [ ] **7. Sign Out Cleanup**:
+  - Tap "Dump scheduled notifications" to verify active alarms exist.
+  - Sign out via ProfileMenu.
+  - Confirm all active notifications and alarms are completely cancelled (`cancelAll()`).
+
+---
+
+#### 6. Automated Guard & Test Metrics
+- `tool/check_notifications_setup.dart`: **PASSED** (all static manifest/build assertions verified).
+- `test/notifications_unit_test.dart`: **21/21 PASSED** (ID collision math, quiet hours shift, expense next-fire & smart skip, academic offsets, habit reminders & grouping, JSON serialization roundtrip).
+- `test/notifications_widget_test.dart`: **7/7 PASSED** (Pre-permission sheet, Notifications settings screen layout at 360x640 with textScale 1.3, test notification trigger, habit toggles, ProfileMenu row, hint banners).
+- `test/guards/no_hardcoded_colors_test.dart`: **PASSED** (0 hardcoded colors across entire codebase).
+- `test/guards/dark_surfaces_test.dart`: **PASSED** (Dark surfaces, zero light leaks, WCAG contrast verified).
+- `flutter analyze`: **0 issues found** (clean).
+
+---
+
+#### 7. Android Notification Icon & High Importance Hotfix
+- **Root Cause of Test Notification Failure**: `NotificationService.smallIcon` was defined as `'@drawable/ic_stat_anchor'`. On Android, `FlutterLocalNotificationsPlugin` resolves resource IDs via `context.getResources().getIdentifier(name, "drawable", packageName)`. Supplying the `'@drawable/'` prefix causes Android's resource lookup to fail (`resourceId == 0`), throwing a `PlatformException(invalid_icon)` on `initialize()` and `show()`. This silently prevented the plugin from initializing channels or displaying any notifications.
+- **Fix**: Updated `smallIcon` to `'ic_stat_anchor'` in `lib/core/services/notification_service.dart` and added static assertions in `tool/check_notifications_setup.dart`.
+- **Channel Importance & Heads-Up Display**: Upgraded `academicChannelId`, `habitChannelId`, and `expenseChannelId` to `Importance.high` with `Priority.high` so notifications display immediate heads-up banners on screen with sound and vibration rather than resting quietly in the notification drawer.
+- **ARM APK Rebuilt**: Fresh release APKs assembled with the hotfix.
+
+---
+
+### Polish Stage 8 Summary: Habits Page Redesign (Rich Cards, Per-Habit Heatmaps, Frequency & Notes)
+
+- **Database Migration (`supabase/migrations/006_habit_frequency_notes.sql`)**:
+  - Idempotent migration adding flexible scheduling and contextual reflection:
+    - `habits.days_per_week smallint not null default 7 check (days_per_week between 1 and 7)`
+    - `habits.scheduled_days smallint[] check (scheduled_days is null or array_length(scheduled_days, 1) between 1 and 7)`
+    - `habit_logs.note text check (char_length(note) <= 280)`
+  - Safe against multiple executions; preserves existing habit logs and check-in history.
+
+- **Data Models & Pure Utility Math**:
+  - `Habit` model (`lib/models/habit.dart`): Added `daysPerWeek`, `scheduledDays`, `isScheduledForWeekday(int)`, `isScheduledOnDate(DateTime)`, `goalSummary` (`"Every day"` vs `"Mon, Wed, Fri"` vs `"3 days / week"`), copyWith, serialization, and equality.
+  - `HabitLog` model (`lib/models/habit_log.dart`): Added `note` (max 280 characters), copyWith, serialization, and equality.
+  - `StreakUtils` (`lib/core/utils/streak_utils.dart`):
+    - `currentStreak`: Updated with `scheduledDays` awareness (skips unscheduled days without breaking consecutive streak; unlogged today holds streak until day end).
+    - `bestStreak`: Computes longest consecutive scheduled run all-time.
+    - `thisMonthStats`: Computes completed vs target scheduled days elapsed in the active month with rounded percentage.
+    - `completionPercentageForDays`: Multi-window consistency calculation (30-day, 90-day).
+
+- **State Management & Providers (`lib/providers/habits_providers.dart`)**:
+  - `createHabit` & `editHabit`: Expanded with `daysPerWeek` and `scheduledDays` parameters.
+  - `restoreHabit`: Restores deleted habit and optionally its cascade logs for 4-second Undo.
+  - `setNote`: Sets log note and checks off habit if uncompleted for today.
+  - `habitCardStatsProvider`: Memoized provider computing streak, best streak, this month stats, and all-time check-ins per habit.
+  - `HabitHeatmapData` & `computeHabitHeatmapData`: Computes 7 rows x N week columns, Monday-first alignment, weekday letters M/W/F, month headers, and cell states (`future`, `notScheduled`, `todayUndone`, `todayDone`, `missed`, `done`).
+  - `habitNotesProvider`: Retrieves recent notes for habit detail sheets.
+
+- **UI Components Created & Updated**:
+  - **Habit Heatmap Grid (`lib/screens/habits/widgets/habit_heatmap_grid.dart`)**:
+    - `CustomPainter` rendering 7 rows x N week columns with Monday-first alignment.
+    - Responsive cell sizing with 2dp corner radius, hairline borders, and Monday/Wednesday/Friday row labels.
+    - Today cell pop scale animation (`_popScale`).
+    - Cell hit-testing with interactive day inspection modal sheet showing date, completion status, note, and quick-toggle.
+  - **Habit Note Sheet (`lib/screens/habits/widgets/habit_note_sheet.dart`)**:
+    - Bottom sheet with multiline text field (max 280 chars), character counter, and save action.
+    - Saves note to `habit_logs.note` and automatically marks habit done if uncompleted.
+  - **Habit Detail Sheet (`lib/screens/habits/widgets/habit_detail_sheet.dart`)**:
+    - 12-month horizontal scrollable heatmap (52 weeks) with month headers.
+    - Consistency metrics (30-day %, 90-day %, best streak, all-time check-ins).
+    - Chronological recent notes list with timestamps and note text.
+  - **Add & Edit Habit Sheet (`lib/screens/habits/widgets/add_habit_sheet.dart`)**:
+    - Updated with Frequency Repeat chips (`Every day` vs `Choose days` with Mon..Sun toggle chips and validation requiring at least 1 day selected).
+    - Reminder shortcut linking directly to notification settings.
+  - **Habit Card (`lib/screens/habits/widgets/habit_card.dart`)**:
+    - 44dp icon with bounce and tilt animation on today completion.
+    - Title with goal summary line (`Mon, Wed, Fri` with bell icon when reminder active).
+    - 3 metric tiles: `day streak`, `this month %`, `check-ins`.
+    - Embedded per-habit heatmap grid (last 12 weeks on compact, 16 on expanded).
+    - Morphing `Done` button (soft fill $\rightarrow$ filled accent with checkmark and tabular check counter), `Add note` button (displays `Note` with filled dot when note exists), and insights button.
+    - Overflow menu (`Edit habit`, `Change icon`, `Reminder`, `Delete` with 4s Undo SnackBar and unmounted ref safety).
+    - Whole-card tap opens `HabitDetailSheet`.
+  - **Habits Screen & Overview Tab (`lib/screens/habits/habits_screen.dart` & `widgets/habits_overview_tab.dart`)**:
+    - Top bar: `Habits` title, `+ New Habit` outlined button (the only add control), `Refresh` button, and `ProfileAvatar`.
+    - Top segmented toggle: `Overview | Weekly Report`.
+    - Compact `Today` strip with tabular `CountUpText`, `AnimatedProgressBar`, and all-done pulse moment.
+    - Search and filter row (visible when $\ge 4$ habits; 200ms debounced search; filter options: `All`, `To do today`, `Done today`).
+    - `Your habits` section header, cards in creation order.
+    - Relocated `Insights` section (`MonthlyHeatmap` + `MonthlyRealityReportCard`) below habit cards with dock clearance.
+
+- **Responsive & Accessibility Matrix**:
+  - Single-column layout on compact and medium viewports (<900dp), 2-column card grid on expanded viewports ($\ge 900$dp).
+  - Hardened against layout overflows: `PageTopBar` action row with `Flexible(fit: FlexFit.loose, child: FittedBox(child: Row(actions)))`, `NotificationHintBanner` title with `maxLines: 2, overflow: TextOverflow.ellipsis`, and `Today` strip with `FittedBox`.
+  - Zero overflow verified across viewports (320x568, 360x640, 412x915, 800x1280, 1280x800) at 1.3x text scale.
+
+- **Automated Guard & Test Metrics**:
+  - `test/habits_redesign_test.dart`: **17/17 PASSED** (StreakUtils scheduled days, best streak, thisMonthStats, computeHabitHeatmapData, rich card layout, Done toggle & Today strip, Add note sheet & save, Detail sheet & 12-month consistency, Delete & 4s Undo, search & filter debouncing, frequency validation, responsive viewports at 1.3x text scale).
+  - `test/habits_polish_test.dart`: **11/11 PASSED**.
+  - `test/habits_widget_test.dart`: **6/6 PASSED**.
+  - `test/guards/no_hardcoded_colors_test.dart`: **PASSED** (0 hardcoded colors).
+  - `test/guards/dark_surfaces_test.dart`: **PASSED** (all dark surfaces and WCAG contrast verified).
+  - `test/quick_add_test.dart`: **25/25 PASSED**.
+  - `dart analyze`: **0 issues found** (clean).
+
+
 
 
 

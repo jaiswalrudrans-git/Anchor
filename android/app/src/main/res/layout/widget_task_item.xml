@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/task_item_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:minHeight="36dp"
+    android:orientation="horizontal"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp">
+
+    <!-- Checkbox ImageButton with min touch target -->
+    <FrameLayout
+        android:layout_width="40dp"
+        android:layout_height="36dp">
+
+        <ImageView
+            android:id="@+id/task_checkbox"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:src="@drawable/widget_checkbox_unchecked"
+            android:contentDescription="Complete task" />
+    </FrameLayout>
+
+    <!-- Task title -->
+    <TextView
+        android:id="@+id/task_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="Task Title"
+        android:textColor="@color/widget_text_primary"
+        android:textSize="13sp" />
+</LinearLayout>

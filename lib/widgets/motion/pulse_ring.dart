@@ -71,7 +71,7 @@ class _PulseRingState extends State<PulseRing>
           alignment: Alignment.center,
           children: [
             if (_controller.isAnimating &&
-                !MediaQuery.of(context).disableAnimations)
+                !Motion.reduced(context))
               Positioned.fill(
                 child: Container(
                   decoration: BoxDecoration(

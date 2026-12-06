@@ -1,56 +1,28 @@
-import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/constants/dimens.dart';
 import '../../../core/constants/habit_icons.dart';
 import '../../../core/constants/theme.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/haptics.dart';
+import '../../../core/utils/responsive.dart';
 import '../../../models/habit.dart';
+import '../../../models/habit_log.dart';
 import '../../../providers/habits_providers.dart';
-import '../../../widgets/motion/animated_checkbox.dart';
+import '../../../providers/notification_providers.dart';
+import '../../../widgets/app_card.dart';
+import '../../../widgets/motion/count_up_text.dart';
+import '../../notifications/notifications_screen.dart';
 import 'add_habit_sheet.dart';
+import 'habit_detail_sheet.dart';
+import 'habit_heatmap_grid.dart';
+import 'habit_note_sheet.dart';
 
-/// Custom painter for the 6-8 radiating accent dots on today completion.
-class RadiatingDotsPainter extends CustomPainter {
-  final double progress; // 0.0 to 1.0
-  final Color dotColor;
-
-  RadiatingDotsPainter({required this.progress, required this.dotColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0.0 || progress >= 1.0) return;
-
-    final center = Offset(size.width / 2, size.height / 2);
-    final paint = Paint()
-      ..color = dotColor.withValues(alpha: (1.0 - progress).clamp(0.0, 1.0))
-      ..style = PaintingStyle.fill;
-
-    const dotCount = 8;
-    final currentDistance = 16.0 + (progress * 22.0);
-    final dotRadius = (2.2 * (1.0 - (progress * 0.35))).clamp(0.8, 2.5);
-
-    for (int i = 0; i < dotCount; i++) {
-      final angle = (i * 2 * math.pi) / dotCount;
-      final offset = Offset(
-        center.dx + math.cos(angle) * currentDistance,
-        center.dy + math.sin(angle) * currentDistance,
-      );
-      canvas.drawCircle(offset, dotRadius, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(RadiatingDotsPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.dotColor != dotColor;
-}
-
-/// Rich habit card (Overview) with playful motion, mini 7-day strip,
-/// milestone pulse, icon bounce & tilt, and radiating dots.
+/// Rich Habit Card (Stage 8 Redesign) featuring:
+/// - Header: Icon, name, goal line, optional reminder bell, overflow menu with 4s Undo
+/// - Stat tiles: Streak (with flame), This month (completed/target & %), All time
+/// - Visual Centerpiece: Contribution-style 7-row habit heatmap grid
+/// - Action row: Primary morphing Done button, Add note button, Insights button
 class HabitCard extends ConsumerStatefulWidget {
   final Habit habit;
   final bool isLoggedToday;
@@ -71,395 +43,647 @@ class HabitCard extends ConsumerStatefulWidget {
 
 class _HabitCardState extends ConsumerState<HabitCard>
     with TickerProviderStateMixin {
-  late final AnimationController _iconController;
+  late final AnimationController _bounceController;
   late final Animation<double> _iconBounce;
   late final Animation<double> _iconTilt;
 
-  late final AnimationController _dotsController;
-  late final AnimationController _pulseController;
-  late final Animation<double> _pulseScale;
+  late final AnimationController _popController;
+  late final Animation<double> _popScale;
 
-  int? _activeMilestone;
-  Timer? _milestoneTimer;
+  late final AnimationController _buttonFillController;
+  late final Animation<double> _buttonScale;
+
+  bool _isHovered = false;
 
   @override
   void initState() {
     super.initState();
 
-    // 1. Icon bounce & tilt: translates up 6dp and tilts ~0.08 rad
-    _iconController = AnimationController(
+    // 1. Icon bounce & tilt motion
+    _bounceController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-    _iconBounce =
-        TweenSequence<double>([
-          TweenSequenceItem(tween: Tween(begin: 0.0, end: -6.0), weight: 40),
-          TweenSequenceItem(tween: Tween(begin: -6.0, end: 0.0), weight: 60),
-        ]).animate(
-          CurvedAnimation(parent: _iconController, curve: Curves.easeInOut),
-        );
+    _iconBounce = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: -6.0), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: -6.0, end: 0.0), weight: 60),
+    ]).animate(
+      CurvedAnimation(parent: _bounceController, curve: Curves.easeInOut),
+    );
+    _iconTilt = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.0, end: -0.08), weight: 40),
+      TweenSequenceItem(tween: Tween(begin: -0.08, end: 0.0), weight: 60),
+    ]).animate(
+      CurvedAnimation(parent: _bounceController, curve: Curves.easeInOut),
+    );
 
-    _iconTilt =
-        TweenSequence<double>([
-          TweenSequenceItem(tween: Tween(begin: 0.0, end: -0.08), weight: 40),
-          TweenSequenceItem(tween: Tween(begin: -0.08, end: 0.0), weight: 60),
-        ]).animate(
-          CurvedAnimation(parent: _iconController, curve: Curves.easeInOut),
-        );
-
-    // 2. Radiating dots
-    _dotsController = AnimationController(
+    // 2. Today heatmap cell pop motion (scale 0.6 -> 1.15 -> 1.0, 450 ms)
+    _popController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 450),
     );
-
-    // 3. Flame milestone pulse
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 600),
+    _popScale = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0.6, end: 1.15), weight: 50),
+      TweenSequenceItem(tween: Tween(begin: 1.15, end: 1.0), weight: 50),
+    ]).animate(
+      CurvedAnimation(parent: _popController, curve: Curves.easeInOut),
     );
-    _pulseScale =
-        TweenSequence<double>([
-          TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.25), weight: 40),
-          TweenSequenceItem(tween: Tween(begin: 1.25, end: 1.0), weight: 60),
-        ]).animate(
-          CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-        );
+
+    // 3. Primary Done button fill & overshoot
+    _buttonFillController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
+    _buttonScale = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.94), weight: 25),
+      TweenSequenceItem(tween: Tween(begin: 0.94, end: 1.04), weight: 45),
+      TweenSequenceItem(tween: Tween(begin: 1.04, end: 1.0), weight: 30),
+    ]).animate(
+      CurvedAnimation(parent: _buttonFillController, curve: Curves.easeInOut),
+    );
   }
 
   @override
   void dispose() {
-    _milestoneTimer?.cancel();
-    _iconController.dispose();
-    _dotsController.dispose();
-    _pulseController.dispose();
+    _bounceController.dispose();
+    _popController.dispose();
+    _buttonFillController.dispose();
     super.dispose();
   }
 
-  void _onToggleToday() {
+  void _onToggleDone() {
     final willLog = !widget.isLoggedToday;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     if (willLog) {
-      // User is ticking it!
-      final nextStreak = widget.streak + 1;
-      if (nextStreak == 7 || nextStreak == 30 || nextStreak == 100) {
-        setState(() {
-          _activeMilestone = nextStreak;
-        });
-        _pulseController.forward(from: 0.0);
-        _milestoneTimer?.cancel();
-        _milestoneTimer = Timer(const Duration(milliseconds: 4000), () {
-          if (mounted) {
-            setState(() {
-              _activeMilestone = null;
-            });
-          }
-        });
+      if (!reduceMotion) {
+        _bounceController.forward(from: 0.0);
+        _popController.forward(from: 0.0);
+        _buttonFillController.forward(from: 0.0);
       }
-
-      _iconController.forward(from: 0.0);
-      _dotsController.forward(from: 0.0);
       Haptics.light();
     } else {
-      // Quiet reversal on un-ticking (snappy, no dots)
-      _dotsController.reset();
-      _iconController.reset();
+      if (!reduceMotion) {
+        _bounceController.reverse();
+        _popController.reset();
+        _buttonFillController.reverse();
+      }
     }
 
     ref.read(habitLogsProvider.notifier).toggleToday(widget.habit.id);
   }
 
-  Future<void> _confirmDelete() async {
+  void _handleDelete() {
+    final habit = widget.habit;
+    final habitsNotifier = ref.read(habitsProvider.notifier);
+    final logs = ref.read(habitLogsProvider.notifier).getLogsForHabit(habit.id);
+    final messenger = ScaffoldMessenger.of(context);
     final palette = context.palette;
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete Habit'),
+
+    habitsNotifier.deleteHabit(habit.id);
+
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
         content: Text(
-          'Are you sure you want to delete "${widget.habit.title}"? All logged history will be permanently deleted.',
+          'Habit "${habit.title}" deleted',
+          style: TextStyle(color: palette.textPrimary),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: palette.danger,
-              foregroundColor: palette.onAccent,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
+        duration: const Duration(seconds: 4),
+        backgroundColor: palette.cardRaised,
+        action: SnackBarAction(
+          label: 'Undo',
+          textColor: palette.accent,
+          onPressed: () {
+            habitsNotifier.restoreHabit(habit, logs: logs);
+          },
+        ),
       ),
     );
-
-    if (confirm == true) {
-      await ref.read(habitsProvider.notifier).deleteHabit(widget.habit.id);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final stats = ref.watch(habitCardStatsProvider(widget.habit.id));
+    final notifSettings = ref.watch(notificationSettingsProvider);
+    final hasReminder =
+        notifSettings.habitRemindersEnabled && widget.habit.reminderEnabled;
+
+    // Today's note check
     final today = AppDateUtils.today();
+    final todayLog = ref.watch(habitLogsProvider).value?.firstWhere(
+          (l) =>
+              l.habitId == widget.habit.id &&
+              AppDateUtils.dateOnly(l.logDate) == today,
+          orElse: () => HabitLog(
+            id: '',
+            userId: '',
+            habitId: '',
+            logDate: today,
+          ),
+        );
+    final hasTodayNote = todayLog?.note != null && todayLog!.note!.trim().isNotEmpty;
+    final todayNote = todayLog?.note;
+
+    final isExpanded = Breakpoints.isExpanded(context);
     final iconData = HabitIcons.getIcon(widget.habit.icon);
 
-    // Mini 7-day strip (ending today)
-    final last7Days = List.generate(
-      7,
-      (i) => today.subtract(Duration(days: 6 - i)),
-    );
-
-    return InkWell(
-      onLongPress: () =>
-          AddHabitSheet.show(context, initialHabit: widget.habit),
-      borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-      child: Container(
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
         decoration: BoxDecoration(
-          color: palette.card,
-          borderRadius: BorderRadius.circular(AppDimens.radiusLg),
-          border: Border.all(color: palette.border, width: AppDimens.hairline),
+          borderRadius: BorderRadius.circular(16),
+          color: _isHovered
+              ? palette.textPrimary.withValues(alpha: 0.04)
+              : Colors.transparent,
         ),
-        padding: const EdgeInsets.all(AppDimens.cardPadding),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // 1. Leading Icon in 44dp rounded square with bounce & tilt
-            AnimatedBuilder(
-              animation: _iconController,
-              builder: (context, child) {
-                return Transform.translate(
-                  offset: Offset(0, _iconBounce.value),
-                  child: Transform.rotate(angle: _iconTilt.value, child: child),
-                );
-              },
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: palette.accentSoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
-                  child: Icon(iconData, size: 22, color: palette.accent),
-                ),
-              ),
-            ),
-            const SizedBox(width: AppDimens.space12),
-
-            // 2. Center Column: Title + Mini 7-day strip + Streak badge
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
+        child: AppCard(
+          key: Key('habit_card_${widget.habit.id}'),
+          backgroundColor: palette.card,
+          borderColor: palette.border,
+          padding: const EdgeInsets.all(16.0),
+          onTap: () => HabitDetailSheet.show(context, habit: widget.habit),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // 1. Header row
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
-                    widget.habit.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: widget.isLoggedToday
-                          ? palette.textSecondary
-                          : palette.textPrimary,
-                      decoration: widget.isLoggedToday
-                          ? TextDecoration.lineThrough
-                          : null,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-
-                  // Mini 7-day strip
-                  Wrap(
-                    spacing: 3.0,
-                    runSpacing: 2.0,
-                    children: last7Days.map((d) {
-                      final isToday = d == today;
-                      final isPreCreation = d.isBefore(
-                        AppDateUtils.dateOnly(widget.habit.createdAt),
-                      );
-                      final isDone = widget.loggedDates.contains(d);
-
-                      return Container(
-                        width: 12,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: isPreCreation
-                              ? Colors.transparent
-                              : isDone
-                              ? palette.accent
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(2.5),
-                          border: Border.all(
-                            color: isToday
-                                ? palette.accent
-                                : isPreCreation
-                                ? palette.border.withValues(alpha: 0.25)
-                                : isDone
-                                ? palette.accent
-                                : palette.border,
-                            width: isToday ? 1.5 : 1.0,
-                          ),
+                  // Icon 44dp with bounce & tilt
+                  AnimatedBuilder(
+                    animation: _bounceController,
+                    builder: (context, child) {
+                      return Transform.translate(
+                        offset: Offset(0, _iconBounce.value),
+                        child: Transform.rotate(
+                          angle: _iconTilt.value,
+                          child: child,
                         ),
                       );
-                    }).toList(),
+                    },
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: palette.accentSoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(
+                        child: Icon(iconData, size: 22, color: palette.accent),
+                      ),
+                    ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(width: 12),
 
-                  // Streak chip + milestone inline label
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6.0,
-                    runSpacing: 4.0,
-                    children: [
-                      AnimatedBuilder(
-                        animation: _pulseController,
-                        builder: (context, child) {
-                          return Transform.scale(
-                            scale: _pulseScale.value,
-                            child: child,
-                          );
-                        },
-                        child: Container(
-                          key: Key('habit_streak_badge_${widget.habit.id}'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
+                  // Habit name + goal line + reminder bell
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.habit.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: widget.isLoggedToday
+                                ? palette.textSecondary
+                                : palette.textPrimary,
+                            letterSpacing: -0.2,
                           ),
-                          decoration: BoxDecoration(
-                            color: palette.cardRaised,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: palette.border, width: 1),
-                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                Icons.local_fire_department,
-                                size: 13,
-                                color: widget.streak > 0
-                                    ? palette.accent
-                                    : palette.textMuted,
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 250),
-                                  transitionBuilder: (child, anim) {
-                                    return ClipRect(
-                                      child: SlideTransition(
-                                        position: Tween<Offset>(
-                                          begin: const Offset(0.0, 0.5),
-                                          end: Offset.zero,
-                                        ).animate(anim),
-                                        child: child,
-                                      ),
-                                    );
-                                  },
-                                  child: Text(
-                                    '${widget.streak}d streak',
-                                    key: ValueKey<int>(widget.streak),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: widget.streak > 0
-                                          ? palette.textPrimary
-                                          : palette.textSecondary,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
+                              Text(
+                                widget.habit.goalSummary,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: palette.textSecondary,
                                 ),
                               ),
+                              if (hasReminder) ...[
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.notifications_active_outlined,
+                                  size: 14,
+                                  color: palette.textSecondary,
+                                ),
+                              ],
                             ],
                           ),
                         ),
-                      ),
-                      if (_activeMilestone != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: palette.accentSoft,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: palette.accent, width: 1),
-                          ),
-                          child: Text(
-                            '$_activeMilestone-day streak!',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: palette.accent,
-                            ),
-                          ),
+                      ],
+                    ),
+                  ),
+
+                  // Overflow menu
+                  PopupMenuButton<String>(
+                    key: Key('habit_overflow_menu_${widget.habit.id}'),
+                    icon: Icon(
+                      Icons.more_horiz,
+                      size: 20,
+                      color: palette.textSecondary,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: palette.border, width: 1),
+                    ),
+                    color: palette.card,
+                    onSelected: (action) {
+                      switch (action) {
+                        case 'edit':
+                        case 'icon':
+                          AddHabitSheet.show(
+                            context,
+                            initialHabit: widget.habit,
+                          );
+                          break;
+                        case 'reminder':
+                          Navigator.of(context).push(
+                            NotificationsScreen.route(),
+                          );
+                          break;
+                        case 'delete':
+                          _handleDelete();
+                          break;
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit_outlined, size: 18),
+                            SizedBox(width: 10),
+                            Text('Edit habit'),
+                          ],
                         ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'icon',
+                        child: Row(
+                          children: [
+                            Icon(Icons.palette_outlined, size: 18),
+                            SizedBox(width: 10),
+                            Text('Change icon'),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'reminder',
+                        child: Row(
+                          children: [
+                            Icon(Icons.notifications_outlined, size: 18),
+                            SizedBox(width: 10),
+                            Text('Reminder'),
+                          ],
+                        ),
+                      ),
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: palette.danger,
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              'Delete',
+                              style: TextStyle(color: palette.danger),
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
+              const SizedBox(height: 14),
 
-            // 3. Right: Trailing Actions + Large AnimatedCheckbox
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton(
-                  key: Key('delete_habit_${widget.habit.id}'),
-                  icon: const Icon(Icons.delete_outline, size: 16),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 24,
-                    minHeight: 24,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  color: palette.textSecondary,
-                  tooltip: 'Delete habit',
-                  onPressed: _confirmDelete,
-                ),
-                const SizedBox(height: 4),
-                RepaintBoundary(
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Radiating dots painter
-                      AnimatedBuilder(
-                        animation: _dotsController,
-                        builder: (context, _) {
-                          return CustomPaint(
-                            size: const Size(40, 40),
-                            painter: RadiatingDotsPainter(
-                              progress: _dotsController.value,
-                              dotColor: palette.accent,
+              // 2. Stat tiles row (3 equal tiles)
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildStatTile(
+                      key: Key('habit_streak_tile_${widget.habit.id}'),
+                      titleWidget: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            widget.streak >= 1
+                                ? Icons.local_fire_department
+                                : Icons.remove,
+                            size: 16,
+                            color: widget.streak >= 1
+                                ? palette.accent
+                                : palette.textMuted,
+                          ),
+                          const SizedBox(width: 4),
+                          CountUpText(
+                            value: widget.streak,
+                            duration: const Duration(milliseconds: 300),
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: palette.textPrimary,
                             ),
+                          ),
+                        ],
+                      ),
+                      caption: 'day streak',
+                      palette: palette,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildStatTile(
+                      key: Key('habit_month_tile_${widget.habit.id}'),
+                      titleWidget: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '${stats.thisMonthCompleted}/${stats.thisMonthTarget}',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                            color: palette.textPrimary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                      caption: '${stats.thisMonthPercent}% completed',
+                      palette: palette,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildStatTile(
+                      key: Key('habit_alltime_tile_${widget.habit.id}'),
+                      titleWidget: CountUpText(
+                        value: stats.allTimeCompletions,
+                        duration: const Duration(milliseconds: 300),
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                      caption: 'check-ins',
+                      palette: palette,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // 3. Heatmap Grid (Visual Centerpiece)
+              AnimatedBuilder(
+                animation: _popController,
+                builder: (context, _) {
+                  return HabitHeatmapGrid(
+                    habit: widget.habit,
+                    cellSize: isExpanded ? 16.0 : 14.0,
+                    cellGap: 3.0,
+                    todayPopScale:
+                        _popController.isAnimating ? _popScale.value : 1.0,
+                    isInteractive: true,
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+
+              // 4. Action row (3 controls, 44dp height)
+              Row(
+                children: [
+                  // Primary Done button (flex, accent filled or accent-soft done)
+                  Expanded(
+                    child: SizedBox(
+                      height: 44,
+                      child: AnimatedBuilder(
+                        animation: _buttonFillController,
+                        builder: (context, child) {
+                          final scale = _buttonFillController.isAnimating
+                              ? _buttonScale.value
+                              : 1.0;
+                          return Transform.scale(
+                            scale: scale,
+                            child: child,
                           );
                         },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          decoration: BoxDecoration(
+                            color: widget.isLoggedToday
+                                ? palette.accentSoft
+                                : palette.accent,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: widget.isLoggedToday
+                                  ? palette.accent
+                                  : Colors.transparent,
+                              width: 1.0,
+                            ),
+                          ),
+                          child: InkWell(
+                            key: Key('habit_done_button_${widget.habit.id}'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _onToggleDone,
+                            child: Center(
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.check,
+                                        size: 18,
+                                        color: widget.isLoggedToday
+                                            ? palette.accent
+                                            : palette.onAccent,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        widget.isLoggedToday ? 'Done' : 'Done',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: widget.isLoggedToday
+                                              ? palette.accent
+                                              : palette.onAccent,
+                                        ),
+                                      ),
+                                      if (widget.isLoggedToday) ...[
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          '(Undo)',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w500,
+                                            color: palette.textMuted,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                      // AnimatedCheckbox (32dp, playful: true)
-                      AnimatedCheckbox(
-                        key: Key('habit_today_toggle_${widget.habit.id}'),
-                        value: widget.isLoggedToday,
-                        playful: true,
-                        size: 32.0,
-                        onChanged: (_) => _onToggleToday(),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 8),
+
+                  // Add note / Note button
+                  SizedBox(
+                    height: 44,
+                    child: OutlinedButton(
+                      key: Key('habit_note_button_${widget.habit.id}'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: palette.textPrimary,
+                        side: BorderSide(
+                          color: hasTodayNote ? palette.accent : palette.border,
+                          width: hasTodayNote ? 1.5 : 1.0,
+                        ),
+                        backgroundColor: hasTodayNote
+                            ? palette.accentSoft.withValues(alpha: 0.5)
+                            : Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      onPressed: () {
+                        HabitNoteSheet.show(
+                          context,
+                          habit: widget.habit,
+                          initialNote: todayNote,
+                          wasDoneToday: widget.isLoggedToday,
+                        );
+                      },
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.edit_note_outlined,
+                              size: 18,
+                              color: hasTodayNote
+                                  ? palette.accent
+                                  : palette.textSecondary,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              hasTodayNote ? 'Note' : 'Add note',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: hasTodayNote
+                                    ? palette.accent
+                                    : palette.textPrimary,
+                              ),
+                            ),
+                            if (hasTodayNote) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: palette.accent,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+
+                  // Insights icon button (44dp square)
+                  SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: OutlinedButton(
+                      key: Key('habit_insights_button_${widget.habit.id}'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: palette.textSecondary,
+                        side: BorderSide(color: palette.border, width: 1.0),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                      onPressed: () => HabitDetailSheet.show(
+                        context,
+                        habit: widget.habit,
+                      ),
+                      child: const Icon(Icons.insights, size: 20),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildStatTile({
+    Key? key,
+    required Widget titleWidget,
+    required String caption,
+    required AppPalette palette,
+  }) {
+    return Container(
+      key: key,
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+      decoration: BoxDecoration(
+        color: palette.cardRaised,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: palette.border, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: titleWidget,
+          ),
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              caption,
+              style: TextStyle(
+                fontSize: 11,
+                color: palette.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

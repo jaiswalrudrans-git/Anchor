@@ -28,7 +28,7 @@ class DeadlineBar extends StatelessWidget {
     final palette = context.palette;
     final tone = toneOverride ?? UrgencyTone.fromDaysLeft(daysLeft);
     final targetFill = deadlineBarFill(daysLeft);
-    final disableAnimations = MediaQuery.of(context).disableAnimations;
+    final disableAnimations = Motion.reduced(context);
 
     return Container(
       height: 4.0,

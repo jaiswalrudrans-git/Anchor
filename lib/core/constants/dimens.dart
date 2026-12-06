@@ -77,4 +77,17 @@ class AppDimens {
   static const double dockMarginHorizontal = 16.0;
   static const double dockGap = 12.0;
   static const double dockBottomOffset = 12.0;
+
+  // Header tokens (AppPageHeader)
+  static const double headerHeightCompact = 56.0;
+  static const double headerHeightMedium = 60.0;
+  static const double headerHeightExpanded = 64.0;
+  static const double headerHeightShort = 48.0;
+  static const double headerAvatarSize = 36.0;
+  static const double headerAvatarTapSize = 44.0;
+  static const double headerRefreshIconSize = 22.0;
+  static const double headerRefreshTapSize = 44.0;
+  static const double headerActionHeight = 40.0;
+  static const double headerActionGap = 8.0;
+  static const double headerTitleCollapseThreshold = 120.0;
 }

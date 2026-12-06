@@ -14,6 +14,13 @@ class AppDateUtils {
     decimalDigits: 2,
   );
 
+  static final DateFormat _displayDateFormat = DateFormat('d MMM yyyy');
+
+  /// Formats a [DateTime] into 'd MMM yyyy' (e.g. 15 Nov 2026).
+  static String formatDate(DateTime dt) {
+    return _displayDateFormat.format(dt.toLocal());
+  }
+
   /// Formats an amount with Indian Rupee grouping and symbol (e.g. ₹1,23,456.00).
   static String formatCurrency(num amount) {
     return _inCurrency.format(amount);

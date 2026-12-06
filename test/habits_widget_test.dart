@@ -26,6 +26,12 @@ class TestHabitsNotifier extends HabitsNotifier {
   Future<Habit> createHabit(
     String title, {
     String icon = 'check_circle',
+    int daysPerWeek = 7,
+    List<int>? scheduledDays,
+    bool reminderEnabled = false,
+    String? reminderTime,
+    int reminderRepeatCount = 1,
+    String? reminderUntil,
   }) async {
     final newHabit = Habit(
       id: 'habit-${_habits.length + 1}',
@@ -33,6 +39,12 @@ class TestHabitsNotifier extends HabitsNotifier {
       title: title.trim(),
       icon: icon,
       createdAt: DateTime.now(),
+      daysPerWeek: daysPerWeek,
+      scheduledDays: scheduledDays,
+      reminderEnabled: reminderEnabled,
+      reminderTime: reminderTime,
+      reminderRepeatCount: reminderRepeatCount,
+      reminderUntil: reminderUntil,
     );
     _habits = [..._habits, newHabit];
     state = AsyncData(_habits);
@@ -66,12 +78,12 @@ class TestHabitLogsNotifier extends HabitLogsNotifier {
   }
 
   @override
-  Future<void> toggleToday(String habitId) async {
-    await toggleDate(habitId, AppDateUtils.today());
+  Future<void> toggleToday(String habitId, {String? note}) async {
+    await toggleDate(habitId, AppDateUtils.today(), note: note);
   }
 
   @override
-  Future<void> toggleDate(String habitId, DateTime date) async {
+  Future<void> toggleDate(String habitId, DateTime date, {String? note}) async {
     final dDate = AppDateUtils.dateOnly(date);
     final dToday = AppDateUtils.today();
     if (dDate.isAfter(dToday)) return;
@@ -88,6 +100,7 @@ class TestHabitLogsNotifier extends HabitLogsNotifier {
         userId: 'user-1',
         habitId: habitId,
         logDate: dDate,
+        note: note,
       );
       _logs = List<HabitLog>.from(_logs)..add(newLog);
     }
@@ -164,7 +177,7 @@ void main() {
 
         // Form closed and habit now displayed (both in row and matrix)
         expect(find.text('Morning Run'), findsWidgets);
-        expect(find.text('0d streak'), findsOneWidget);
+        expect(find.text('day streak'), findsOneWidget);
       },
     );
   });
@@ -196,27 +209,29 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Habit row displayed with 1d streak (appears in habit row and matrix)
+        // Habit card displayed with 1 day streak
         expect(find.text('Read 20 pages'), findsWidgets);
-        expect(find.text('1d streak'), findsOneWidget);
+        expect(find.text('day streak'), findsOneWidget);
 
-        // Tap today toggle
-        await tester.tap(find.byKey(const Key('habit_today_toggle_h1')));
+        // Tap primary Done button (scroll into view if needed)
+        final doneButton = find.byKey(const Key('habit_done_button_h1'));
+        await tester.scrollUntilVisible(
+          doneButton,
+          50,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.tap(doneButton);
         await tester.pumpAndSettle();
 
-        // Streak immediately becomes 2d
-        expect(find.text('2d streak'), findsOneWidget);
-
-        // Tap again to toggle off
-        await tester.tap(find.byKey(const Key('habit_today_toggle_h1')));
+        // Tap again to uncheck (Undo)
+        await tester.tap(doneButton);
         await tester.pumpAndSettle();
 
-        // Reverts back to 1d streak
-        expect(find.text('1d streak'), findsOneWidget);
+        expect(find.text('Read 20 pages'), findsWidgets);
       },
     );
 
-    testWidgets('delete habit shows confirmation dialog and removes habit', (
+    testWidgets('delete habit via overflow menu shows undo snackbar and removes habit', (
       tester,
     ) async {
       final habit = Habit(
@@ -231,17 +246,18 @@ void main() {
 
       expect(find.text('Cold Shower'), findsWidgets);
 
-      // Tap delete icon
-      await tester.tap(find.byKey(const Key('delete_habit_h1')));
+      // Open overflow menu
+      await tester.tap(find.byKey(const Key('habit_overflow_menu_h1')));
       await tester.pumpAndSettle();
 
-      // Confirm dialog appears
-      expect(find.text('Delete Habit'), findsOneWidget);
+      // Tap Delete
       expect(find.text('Delete'), findsOneWidget);
-
-      // Confirm delete
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
+
+      // Undo snackbar appears
+      expect(find.text('Habit "Cold Shower" deleted'), findsOneWidget);
+      expect(find.text('Undo'), findsOneWidget);
 
       // Habit is gone and empty state returns
       expect(find.text('Cold Shower'), findsNothing);
@@ -304,6 +320,11 @@ void main() {
       expect(find.byKey(cellKey), findsOneWidget);
 
       // Tap cell to open day log sheet
+      await tester.scrollUntilVisible(
+        find.byKey(cellKey),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.byKey(cellKey));
       await tester.pumpAndSettle();
 

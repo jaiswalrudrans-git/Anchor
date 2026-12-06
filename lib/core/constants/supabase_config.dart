@@ -7,8 +7,14 @@ import 'package:flutter/foundation.dart';
 class SupabaseConfig {
   SupabaseConfig._();
 
-  static const String url = String.fromEnvironment('SUPABASE_URL');
-  static const String anonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  static const String url = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://nnwrgwhqbysbgqpeyozz.supabase.co',
+  );
+  static const String anonKey = String.fromEnvironment(
+    'SUPABASE_ANON_KEY',
+    defaultValue: 'sb_publishable_CIuH5EgroUFub8PLYvyWZw_RSONwTKP',
+  );
 
   /// OAuth redirect URI used on both Android and Windows.
   static const String redirectUrl = 'io.anchor.app://login-callback';

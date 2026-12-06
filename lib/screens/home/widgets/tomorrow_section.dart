@@ -7,6 +7,7 @@ import '../../../core/constants/theme.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../providers/home_providers.dart';
 import '../../../widgets/app_card.dart';
+import '../../../widgets/notifications/reminder_time_sheet.dart';
 import 'todo_item_row.dart';
 
 /// Collapsible section for pre-scheduling tasks for tomorrow.
@@ -21,6 +22,7 @@ class _TomorrowSectionState extends ConsumerState<TomorrowSection> {
   bool _isExpanded = false;
   bool _showInlineInput = false;
   final _controller = TextEditingController();
+  TimeOfDay? _selectedTime;
 
   @override
   void dispose() {
@@ -33,12 +35,16 @@ class _TomorrowSectionState extends ConsumerState<TomorrowSection> {
     if (text.isEmpty) return;
 
     try {
-      await ref
-          .read(todosProvider.notifier)
-          .addTodo(text, AppDateUtils.tomorrow());
+      await ref.read(todosProvider.notifier).addTodo(
+            text,
+            AppDateUtils.tomorrow(),
+            remindTime:
+                _selectedTime != null ? formatTimeHHmm(_selectedTime!) : null,
+          );
       _controller.clear();
       setState(() {
         _showInlineInput = false;
+        _selectedTime = null;
       });
     } catch (e) {
       if (mounted) {
@@ -213,6 +219,27 @@ class _TomorrowSectionState extends ConsumerState<TomorrowSection> {
                                 fillColor: Colors.transparent,
                                 filled: true,
                               ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4.0),
+                            child: TaskTimeChip(
+                              selectedTime: _selectedTime,
+                              onTap: () async {
+                                final res = await ReminderTimeSheet.show(
+                                  context,
+                                  selectedDate: AppDateUtils.tomorrow(),
+                                  initialTime: _selectedTime,
+                                );
+                                if (res != null && mounted) {
+                                  setState(() {
+                                    _selectedTime =
+                                        res.cleared ? null : res.time;
+                                  });
+                                }
+                              },
+                              onClear: () =>
+                                  setState(() => _selectedTime = null),
                             ),
                           ),
                           IconButton(

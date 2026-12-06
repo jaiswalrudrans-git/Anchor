@@ -8,6 +8,7 @@ import '../core/utils/app_log.dart';
 import '../core/utils/date_utils.dart';
 import '../models/idle_prompt.dart';
 import '../models/todo.dart';
+import 'notification_providers.dart';
 
 const List<String> defaultIdlePrompts = [
   'Solve 1 DSA problem right now',
@@ -122,7 +123,11 @@ class TodosNotifier extends AsyncNotifier<List<Todo>> {
   }
 
   /// Adds a new to-do with optimistic UI update.
-  Future<Todo?> addTodo(String title, DateTime date) async {
+  Future<Todo?> addTodo(
+    String title,
+    DateTime date, {
+    String? remindTime,
+  }) async {
     final client = _supabase;
     final user = client?.auth.currentUser;
     if (client == null || user == null) {
@@ -141,6 +146,7 @@ class TodosNotifier extends AsyncNotifier<List<Todo>> {
       isCompleted: false,
       rolloverCount: 0,
       createdAt: DateTime.now(),
+      remindTime: remindTime,
     );
 
     final previous = state.value ?? [];
@@ -149,11 +155,43 @@ class TodosNotifier extends AsyncNotifier<List<Todo>> {
 
     try {
       await client.from('todos').insert(newTodo.toJson());
+      ref.read(notificationDebouncedSyncProvider)();
       return newTodo;
     } catch (e) {
       // Rollback on failure
       state = AsyncData(previous);
       AppLog.e('addTodo failed', e);
+      rethrow;
+    }
+  }
+
+  /// Updates or clears the reminder time for a to-do.
+  Future<void> updateRemindTime(String id, String? remindTime) async {
+    final client = _supabase;
+    if (client == null) throw StateError('Supabase uninitialized');
+
+    final previous = state.value ?? [];
+    final index = previous.indexWhere((t) => t.id == id);
+    if (index == -1) return;
+
+    final target = previous[index];
+    final updated = remindTime == null
+        ? target.copyWith(clearRemindTime: true)
+        : target.copyWith(remindTime: remindTime);
+
+    final updatedList = List<Todo>.from(previous);
+    updatedList[index] = updated;
+    state = AsyncData(updatedList);
+
+    try {
+      await client
+          .from('todos')
+          .update({'remind_time': remindTime})
+          .eq('id', id);
+      ref.read(notificationDebouncedSyncProvider)();
+    } catch (e) {
+      state = AsyncData(previous);
+      AppLog.e('updateRemindTime failed', e);
       rethrow;
     }
   }
@@ -181,6 +219,7 @@ class TodosNotifier extends AsyncNotifier<List<Todo>> {
           .from('todos')
           .update({'is_completed': updated.isCompleted})
           .eq('id', id);
+      ref.read(notificationDebouncedSyncProvider)();
     } catch (e) {
       // Rollback on failure
       state = AsyncData(previous);
@@ -190,6 +229,7 @@ class TodosNotifier extends AsyncNotifier<List<Todo>> {
   }
 
   /// Reschedules a to-do to a new date without touching rollover_count.
+  /// Clears any existing reminder time since it belonged to the old date.
   Future<void> reschedule(String id, DateTime newDate) async {
     final client = _supabase;
     if (client == null) throw StateError('Supabase uninitialized');
@@ -200,7 +240,10 @@ class TodosNotifier extends AsyncNotifier<List<Todo>> {
 
     final sanitizedDate = AppDateUtils.dateOnly(newDate);
     final target = previous[index];
-    final updated = target.copyWith(scheduledDate: sanitizedDate);
+    final updated = target.copyWith(
+      scheduledDate: sanitizedDate,
+      clearRemindTime: true,
+    );
 
     final updatedList = List<Todo>.from(previous);
     updatedList[index] = updated;
@@ -211,8 +254,12 @@ class TodosNotifier extends AsyncNotifier<List<Todo>> {
     try {
       await client
           .from('todos')
-          .update({'scheduled_date': AppDateUtils.formatDbDate(sanitizedDate)})
+          .update({
+            'scheduled_date': AppDateUtils.formatDbDate(sanitizedDate),
+            'remind_time': null,
+          })
           .eq('id', id);
+      ref.read(notificationDebouncedSyncProvider)();
     } catch (e) {
       // Rollback on failure
       state = AsyncData(previous);
@@ -234,6 +281,7 @@ class TodosNotifier extends AsyncNotifier<List<Todo>> {
 
     try {
       await client.from('todos').delete().eq('id', id);
+      ref.read(notificationDebouncedSyncProvider)();
     } catch (e) {
       // Rollback on failure
       state = AsyncData(previous);
