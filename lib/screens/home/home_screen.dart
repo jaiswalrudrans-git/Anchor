@@ -8,6 +8,7 @@ import '../../core/services/rollover_service.dart';
 import '../../core/utils/responsive.dart';
 import '../../providers/home_providers.dart';
 import '../../widgets/layout/app_page_header.dart';
+import '../../widgets/layout/large_title_header.dart';
 import '../../widgets/responsive/page_container.dart';
 import 'widgets/academic_radar_slot.dart';
 import 'widgets/kill_idle_widget.dart';
@@ -30,6 +31,14 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   Future<void> _handleRefresh() async {
     await ref.read(rolloverServiceProvider).runRollover();
     await ref.read(todosProvider.notifier).refreshTodos();
@@ -78,12 +87,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final isCompact = Breakpoints.isCompact(context);
     final isExpanded = Breakpoints.isExpanded(context);
 
-    // Left Column Content: Header, Kill Idle, Today's Tasks, Tomorrow
+    // Left Column Content: Header (tablet/desktop only), Kill Idle, Today's Tasks, Tomorrow
     final leftColumnWidgets = [
-      _buildHeaderBlock(context),
-      const SizedBox(height: AppDimens.space16),
+      if (!isCompact) ...[
+        _buildHeaderBlock(context),
+        const SizedBox(height: AppDimens.space16),
+      ],
       const KillIdleWidget(),
       const TodaysTasksCard(),
       const SizedBox(height: AppDimens.space16),
@@ -93,11 +105,61 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // Right Column Content: Academic Radar
     const rightColumnWidgets = [AcademicRadarSlot()];
 
+    if (isCompact) {
+      return Scaffold(
+        body: RefreshIndicator(
+          onRefresh: _handleRefresh,
+          color: palette.accent,
+          backgroundColor: palette.cardRaised,
+          child: NotificationListener<ScrollEndNotification>(
+            onNotification: (notification) {
+              LargeTitleHeader.handleScrollEnd(
+                notification,
+                _scrollController,
+                context: context,
+              );
+              return false;
+            },
+            child: CustomScrollView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                LargeTitleHeader(
+                  title: _getGreeting(),
+                  slimTitle: 'Home',
+                  subtitle: _getDateString(),
+                  onRefresh: _handleRefresh,
+                  avatarKey: const Key('home_profile_avatar_button'),
+                ),
+                SliverToBoxAdapter(
+                  child: SafeArea(
+                    top: false,
+                    child: PageContainer(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...leftColumnWidgets,
+                          const SizedBox(height: AppDimens.space24),
+                          ...rightColumnWidgets,
+                          const SizedBox(height: 32),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppPageHeader(
         title: 'Home',
         onRefresh: _handleRefresh,
         avatarKey: const Key('home_profile_avatar_button'),
+        scrollController: _scrollController,
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -105,6 +167,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           color: palette.accent,
           backgroundColor: palette.cardRaised,
           child: SingleChildScrollView(
+            controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
             child: PageContainer(
               child: isExpanded

@@ -67,7 +67,7 @@ void main() {
         expect(find.text('APPEARANCE'), findsOneWidget);
         expect(find.text('Light'), findsOneWidget);
         expect(find.text('Dark'), findsOneWidget);
-        expect(find.text('System'), findsOneWidget);
+        expect(find.text('System'), findsNWidgets(2));
 
         // Accent color section with 7 swatches
         expect(find.text('ACCENT COLOR'), findsOneWidget);

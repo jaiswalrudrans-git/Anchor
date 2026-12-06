@@ -13,7 +13,7 @@ class AnimatedProgressBar extends StatelessWidget {
   const AnimatedProgressBar({
     super.key,
     required this.value,
-    this.height = 4.0,
+    this.height = 6.0,
     this.colorOverride,
     this.duration = Motion.base,
   });
@@ -28,9 +28,9 @@ class AnimatedProgressBar extends StatelessWidget {
     return Container(
       height: height,
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: palette.border,
-        borderRadius: BorderRadius.circular(height / 2),
+      decoration: ShapeDecoration(
+        color: palette.fill,
+        shape: const StadiumBorder(),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -40,12 +40,12 @@ class AnimatedProgressBar extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: AnimatedContainer(
               duration: effectiveDuration,
-              curve: Motion.standard,
+              curve: Motion.springCurve(context, Springs.gentle),
               width: targetWidth,
               height: height,
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: fillColor,
-                borderRadius: BorderRadius.circular(height / 2),
+                shape: const StadiumBorder(),
               ),
             ),
           );

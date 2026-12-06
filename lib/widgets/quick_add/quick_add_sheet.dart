@@ -7,6 +7,7 @@ import '../../core/constants/categories.dart';
 import '../../core/constants/dimens.dart';
 import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../core/utils/date_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/expense_transaction.dart';
@@ -700,7 +701,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                     ),
                     IconButton(
                       key: const Key('quick_add_close_button'),
-                      icon: const Icon(Icons.close, size: 20),
+                      icon: const Icon(AppIcons.close, size: AppIcons.size20),
                       color: palette.textSecondary,
                       tooltip: 'Close',
                       onPressed: () async {
@@ -726,31 +727,31 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                     _buildTypeChip(
                       type: QuickAddType.todo,
                       label: 'To-do',
-                      icon: Icons.check_box_outlined,
+                      icon: AppIcons.todo,
                       palette: palette,
                     ),
                     _buildTypeChip(
                       type: QuickAddType.assignment,
                       label: 'Assignment',
-                      icon: Icons.assignment_outlined,
+                      icon: AppIcons.assignment,
                       palette: palette,
                     ),
                     _buildTypeChip(
                       type: QuickAddType.exam,
                       label: 'Exam',
-                      icon: Icons.school_outlined,
+                      icon: AppIcons.navAcademics,
                       palette: palette,
                     ),
                     _buildTypeChip(
                       type: QuickAddType.expense,
                       label: 'Expense',
-                      icon: Icons.account_balance_wallet_outlined,
+                      icon: AppIcons.navExpenses,
                       palette: palette,
                     ),
                     _buildTypeChip(
                       type: QuickAddType.habit,
                       label: 'Habit',
-                      icon: Icons.repeat_outlined,
+                      icon: AppIcons.repeat,
                       palette: palette,
                     ),
                   ],
@@ -789,7 +790,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
                           child: Row(
                             children: [
                               Icon(
-                                Icons.error_outline,
+                                AppIcons.warning,
                                 size: 16,
                                 color: palette.danger,
                               ),

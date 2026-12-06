@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../core/constants/dimens.dart';
 import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
+import '../../core/design/shapes.dart';
 import '../brand/anchor_logo.dart';
 import 'floating_dock.dart';
 import 'quick_add_button.dart';
@@ -166,8 +168,7 @@ class _FullSidebar extends StatelessWidget {
                   const SizedBox(width: 10.0),
                   Text(
                     'anchor',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
+                    style: context.text.title.copyWith(
                       fontSize: 20.0,
                       height: 26.0 / 20.0,
                       fontWeight: FontWeight.w600,
@@ -194,34 +195,32 @@ class _FullSidebar extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12.0),
             child: Text(
               'Menu',
-              style: TextStyle(
-                fontSize: 12.0,
-                fontWeight: FontWeight.w500,
+              style: context.text.caption.copyWith(
                 color: palette.textSecondary,
               ),
             ),
           ),
           const SizedBox(height: AppDimens.space8),
 
-          // 4. Navigation List (Top-Aligned, sliding highlight)
+          // 4. Navigation List (Top-Aligned, sliding squircle highlight)
           SizedBox(
             height: listHeight,
             child: Stack(
               children: [
-                // Shared Sliding Highlight: accentSoft background with left accent bar
+                // Shared Sliding Highlight: accentSoft squircle with left accent bar
                 AnimatedPositioned(
                   duration: disableAnimations
                       ? Duration.zero
-                      : const Duration(milliseconds: 250),
-                  curve: Curves.easeOutCubic,
+                      : Springs.snappy.duration,
+                  curve: Springs.snappy.curve,
                   top: selectedIndex * (rowHeight + itemGap),
                   left: 0,
                   right: 0,
                   height: rowHeight,
                   child: Container(
-                    decoration: BoxDecoration(
+                    decoration: ShapeDecoration(
                       color: palette.accentSoft,
-                      borderRadius: BorderRadius.circular(AppDimens.radiusMd),
+                      shape: AppShapes.tileShape,
                     ),
                     child: Align(
                       alignment: Alignment.centerLeft,
@@ -270,18 +269,13 @@ class _FullSidebar extends StatelessWidget {
           // 5. Spacer pushes footer to bottom
           const Spacer(),
 
-          // 6. Footer (1 px hairline border + collapse toggle & version)
-          Divider(
-            height: 1.0,
-            thickness: 1.0,
-            color: palette.border,
-          ),
+          // 6. Footer (no divider line; collapse toggle & version in caption)
           const SizedBox(height: AppDimens.space8),
           Row(
             children: [
               IconButton(
                 key: const Key('sidebar_collapse_toggle'),
-                icon: const Icon(Icons.chevron_left, size: 20),
+                icon: const Icon(AppIcons.chevronLeft, size: AppIcons.size20),
                 tooltip: 'Collapse sidebar',
                 onPressed: onToggleCollapse,
                 style: IconButton.styleFrom(
@@ -294,9 +288,7 @@ class _FullSidebar extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 8.0),
                 child: Text(
                   'v1.0.0',
-                  style: TextStyle(
-                    fontSize: 12.0,
-                    fontWeight: FontWeight.w400,
+                  style: context.text.caption.copyWith(
                     color: palette.textSecondary,
                   ),
                 ),
@@ -391,16 +383,17 @@ class _SidebarItemRowState extends State<_SidebarItemRow> {
             duration: const Duration(milliseconds: 120),
             height: widget.height,
             padding: const EdgeInsets.symmetric(horizontal: 12.0),
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: widget.isSelected
                   ? Colors.transparent // Background is rendered by shared sliding highlight
                   : (_isHovered
                       ? palette.textPrimary.withValues(alpha: 0.06)
                       : Colors.transparent),
-              borderRadius: BorderRadius.circular(AppDimens.radiusMd),
-              border: _isFocused
-                  ? Border.all(color: palette.accent, width: 2.0)
-                  : null,
+              shape: AppShapes.tileShape.copyWith(
+                side: _isFocused
+                    ? BorderSide(color: palette.accent, width: 2.0)
+                    : BorderSide.none,
+              ),
             ),
             child: Row(
               children: [
@@ -408,7 +401,7 @@ class _SidebarItemRowState extends State<_SidebarItemRow> {
                   widget.isSelected
                       ? widget.destination.selectedIcon
                       : widget.destination.icon,
-                  size: 22.0,
+                  size: AppIcons.size22,
                   color: widget.isSelected
                       ? palette.accent
                       : (_isHovered
@@ -421,7 +414,7 @@ class _SidebarItemRowState extends State<_SidebarItemRow> {
                     widget.destination.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: context.text.body.copyWith(
                       fontSize: 14.0,
                       height: 20.0 / 14.0,
                       fontWeight: widget.isSelected
@@ -514,7 +507,7 @@ class _CompactRail extends StatelessWidget {
               Center(
                 child: IconButton(
                   key: const Key('sidebar_expand_toggle'),
-                  icon: const Icon(Icons.chevron_right, size: 20),
+                  icon: const Icon(AppIcons.chevronRight, size: AppIcons.size20),
                   tooltip: 'Expand sidebar',
                   onPressed: onToggleCollapse,
                   style: IconButton.styleFrom(
@@ -615,7 +608,7 @@ class _RailItemState extends State<_RailItem> {
                       widget.isSelected
                           ? widget.destination.selectedIcon
                           : widget.destination.icon,
-                      size: 24.0,
+                      size: AppIcons.size22,
                       color: widget.isSelected
                           ? palette.accent
                           : (_isHovered
@@ -633,8 +626,7 @@ class _RailItemState extends State<_RailItem> {
                       child: Text(
                         widget.destination.label,
                         maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 11.0,
+                        style: context.text.micro.copyWith(
                           fontWeight: widget.isSelected
                               ? FontWeight.w600
                               : FontWeight.w500,

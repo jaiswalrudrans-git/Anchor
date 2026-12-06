@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../models/expense_transaction.dart';
 import '../constants/categories.dart';
+import '../design/app_icons.dart';
 import 'date_utils.dart';
 
 /// Spending progress tone:
@@ -42,22 +43,22 @@ String getSpendingCaption(double spent, double totalBudget) {
 
 /// Fixed category icons across Anchor Expenses.
 IconData getExpenseCategoryIcon(String category, [String? txType]) {
-  if (txType == 'saved') return Icons.savings_outlined;
-  if (txType == 'credit_payment') return Icons.credit_score_outlined;
+  if (txType == 'saved') return AppIcons.savings;
+  if (txType == 'credit_payment') return AppIcons.credit;
   switch (category) {
     case ExpenseCategories.food:
-      return Icons.restaurant_outlined;
+      return AppIcons.catFood;
     case ExpenseCategories.travel:
-      return Icons.directions_car_outlined;
+      return AppIcons.catTravel;
     case ExpenseCategories.collegeStudy:
-      return Icons.school_outlined;
+      return AppIcons.catStudy;
     case ExpenseCategories.gymDiet:
-      return Icons.fitness_center_outlined;
+      return AppIcons.catGym;
     case ExpenseCategories.personal:
-      return Icons.person_outline;
+      return AppIcons.catPersonal;
     case ExpenseCategories.general:
     default:
-      return Icons.category_outlined;
+      return AppIcons.catGeneral;
   }
 }
 

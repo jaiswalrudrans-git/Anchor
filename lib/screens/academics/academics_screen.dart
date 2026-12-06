@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/theme.dart';
+import '../../core/utils/responsive.dart';
 import '../../models/subject.dart';
 import '../../providers/academics_providers.dart';
 import '../../widgets/layout/app_page_header.dart';
+import '../../widgets/layout/large_title_header.dart';
 import '../../widgets/responsive/page_container.dart';
 import 'widgets/add_assignment_sheet.dart';
 import 'widgets/add_exam_sheet.dart';
@@ -24,7 +26,14 @@ class AcademicsScreen extends ConsumerStatefulWidget {
 }
 
 class _AcademicsScreenState extends ConsumerState<AcademicsScreen> {
+  final ScrollController _scrollController = ScrollController();
   AcademicsSegment _selectedSegment = AcademicsSegment.syllabus;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   Future<void> _promptRenameSubject(Subject subject) async {
     final controller = TextEditingController(text: subject.name);
@@ -205,242 +214,278 @@ class _AcademicsScreenState extends ConsumerState<AcademicsScreen> {
     }
 
     final palette = context.palette;
+    final isCompact = Breakpoints.isCompact(context);
+
+    Future<void> handleRefresh() async {
+      ref.read(subjectsProvider.notifier).refresh();
+      ref.read(modulesProvider.notifier).refresh();
+      ref.read(chaptersProvider.notifier).refresh();
+      ref.read(academicItemsProvider.notifier).refresh();
+    }
+
+    final pageContent = PageContainer(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 12),
+
+          // 1. Segmented Toggle at the very top: Syllabus | Assignments | Exams
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<AcademicsSegment>(
+              key: const Key('academics_segmented_toggle'),
+              segments: const [
+                ButtonSegment(
+                  value: AcademicsSegment.syllabus,
+                  label: Text('Syllabus'),
+                ),
+                ButtonSegment(
+                  value: AcademicsSegment.assignments,
+                  label: Text('Assignments'),
+                ),
+                ButtonSegment(
+                  value: AcademicsSegment.exams,
+                  label: Text('Exams'),
+                ),
+              ],
+              selected: {_selectedSegment},
+              onSelectionChanged: (newSelection) {
+                setState(() {
+                  _selectedSegment = newSelection.first;
+                });
+                ref
+                    .read(academicsActiveSegmentProvider.notifier)
+                    .setSegment(newSelection.first);
+              },
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // 2. Horizontal Subject Selector Chips
+          SizedBox(
+            height: 38,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                ActionChip(
+                  key: const Key('academics_add_subject_chip'),
+                  avatar: Icon(
+                    Icons.add,
+                    size: 16,
+                    color: palette.textPrimary,
+                  ),
+                  label: Text(
+                    'Subject',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  onPressed: () => AddSubjectDialog.show(context),
+                ),
+                const SizedBox(width: 8),
+                ...subjects.map((subject) {
+                  final isSelected = subject.id == selectedSubject?.id;
+                  final pendingCount = ref.watch(
+                    subjectPendingAssignmentsCountProvider(subject.id),
+                  );
+
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8.0),
+                    child: GestureDetector(
+                      onLongPress: () => _showSubjectActions(subject),
+                      child: ChoiceChip(
+                        key: ValueKey('subject_chip_${subject.id}'),
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              subject.name,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: isSelected
+                                    ? FontWeight.w600
+                                    : FontWeight.w500,
+                                color: isSelected
+                                    ? palette.onSelected
+                                    : palette.textPrimary,
+                              ),
+                            ),
+                            if (pendingCount > 0) ...[
+                              const SizedBox(width: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? palette.onSelected.withValues(
+                                          alpha: 0.2,
+                                        )
+                                      : palette.accentSoft,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '$pendingCount',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: isSelected
+                                        ? palette.onSelected
+                                        : palette.accent,
+                                    fontFeatures: AppTypography.tabularFigures,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        selected: isSelected,
+                        selectedColor: palette.selectedFill,
+                        checkmarkColor: palette.onSelected,
+                        onSelected: (val) {
+                          if (val) {
+                            ref
+                                .read(selectedSubjectIdProvider.notifier)
+                                .select(subject.id);
+                          }
+                        },
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // 3. Tab Contents with 200ms Fade-Through
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: switch (_selectedSegment) {
+              AcademicsSegment.syllabus => Column(
+                  key: const ValueKey('syllabus_segment'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            selectedSubject != null
+                                ? '${selectedSubject.name} Modules'
+                                : 'Syllabus Modules',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: palette.textPrimary,
+                              letterSpacing: -0.2,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        _buildContextualAddButton(selectedSubject?.id),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SyllabusTab(selectedSubject: selectedSubject),
+                  ],
+                ),
+              AcademicsSegment.assignments => Column(
+                  key: const ValueKey('assignments_segment'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Assignments',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: palette.textPrimary,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        _buildContextualAddButton(selectedSubject?.id),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const AssignmentsTab(),
+                  ],
+                ),
+              AcademicsSegment.exams => Column(
+                  key: const ValueKey('exams_segment'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Upcoming Exams',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: palette.textPrimary,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        _buildContextualAddButton(selectedSubject?.id),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    const ExamsTab(),
+                  ],
+                ),
+            },
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+
+    if (isCompact) {
+      return Scaffold(
+        body: NotificationListener<ScrollEndNotification>(
+          onNotification: (notification) {
+            LargeTitleHeader.handleScrollEnd(
+              notification,
+              _scrollController,
+              context: context,
+            );
+            return false;
+          },
+          child: CustomScrollView(
+            controller: _scrollController,
+            slivers: [
+              LargeTitleHeader(
+                title: 'Academics',
+                onRefresh: handleRefresh,
+              ),
+              SliverToBoxAdapter(
+                child: SafeArea(
+                  top: false,
+                  child: pageContent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppPageHeader(
         title: 'Academics',
-        onRefresh: () async {
-          ref.read(subjectsProvider.notifier).refresh();
-          ref.read(modulesProvider.notifier).refresh();
-          ref.read(chaptersProvider.notifier).refresh();
-          ref.read(academicItemsProvider.notifier).refresh();
-        },
+        onRefresh: handleRefresh,
+        scrollController: _scrollController,
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          child: PageContainer(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 12),
-
-                // 1. Segmented Toggle at the very top: Syllabus | Assignments | Exams
-                SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<AcademicsSegment>(
-                    key: const Key('academics_segmented_toggle'),
-                    segments: const [
-                      ButtonSegment(
-                        value: AcademicsSegment.syllabus,
-                        label: Text('Syllabus'),
-                      ),
-                      ButtonSegment(
-                        value: AcademicsSegment.assignments,
-                        label: Text('Assignments'),
-                      ),
-                      ButtonSegment(
-                        value: AcademicsSegment.exams,
-                        label: Text('Exams'),
-                      ),
-                    ],
-                    selected: {_selectedSegment},
-                    onSelectionChanged: (newSelection) {
-                      setState(() {
-                        _selectedSegment = newSelection.first;
-                      });
-                      ref
-                          .read(academicsActiveSegmentProvider.notifier)
-                          .setSegment(newSelection.first);
-                    },
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // 2. Horizontal Subject Selector Chips
-                SizedBox(
-                  height: 38,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      ActionChip(
-                        key: const Key('academics_add_subject_chip'),
-                        avatar: Icon(
-                          Icons.add,
-                          size: 16,
-                          color: palette.textPrimary,
-                        ),
-                        label: Text(
-                          'Subject',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: palette.textPrimary,
-                          ),
-                        ),
-                        onPressed: () => AddSubjectDialog.show(context),
-                      ),
-                      const SizedBox(width: 8),
-                      ...subjects.map((subject) {
-                        final isSelected = subject.id == selectedSubject?.id;
-                        final pendingCount = ref.watch(
-                          subjectPendingAssignmentsCountProvider(subject.id),
-                        );
-
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: GestureDetector(
-                            onLongPress: () => _showSubjectActions(subject),
-                            child: ChoiceChip(
-                              key: ValueKey('subject_chip_${subject.id}'),
-                              label: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    subject.name,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: isSelected
-                                          ? FontWeight.w600
-                                          : FontWeight.w500,
-                                      color: isSelected
-                                          ? palette.onSelected
-                                          : palette.textPrimary,
-                                    ),
-                                  ),
-                                  if (pendingCount > 0) ...[
-                                    const SizedBox(width: 5),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 5,
-                                        vertical: 1,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? palette.onSelected.withValues(
-                                                alpha: 0.2,
-                                              )
-                                            : palette.accentSoft,
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Text(
-                                        '$pendingCount',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: isSelected
-                                              ? palette.onSelected
-                                              : palette.accent,
-                                          fontFeatures:
-                                              AppTypography.tabularFigures,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              selected: isSelected,
-                              selectedColor: palette.selectedFill,
-                              checkmarkColor: palette.onSelected,
-                              onSelected: (val) {
-                                if (val) {
-                                  ref
-                                      .read(selectedSubjectIdProvider.notifier)
-                                      .select(subject.id);
-                                }
-                              },
-                            ),
-                          ),
-                        );
-                      }),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // 3. Tab Contents with 200ms Fade-Through
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: switch (_selectedSegment) {
-                    AcademicsSegment.syllabus => Column(
-                      key: const ValueKey('syllabus_segment'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                selectedSubject != null
-                                    ? '${selectedSubject.name} Modules'
-                                    : 'Syllabus Modules',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: palette.textPrimary,
-                                  letterSpacing: -0.2,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            _buildContextualAddButton(selectedSubject?.id),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        SyllabusTab(selectedSubject: selectedSubject),
-                      ],
-                    ),
-                    AcademicsSegment.assignments => Column(
-                      key: const ValueKey('assignments_segment'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Assignments',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: palette.textPrimary,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                            _buildContextualAddButton(selectedSubject?.id),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        const AssignmentsTab(),
-                      ],
-                    ),
-                    AcademicsSegment.exams => Column(
-                      key: const ValueKey('exams_segment'),
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Upcoming Exams',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: palette.textPrimary,
-                                letterSpacing: -0.2,
-                              ),
-                            ),
-                            _buildContextualAddButton(selectedSubject?.id),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        const ExamsTab(),
-                      ],
-                    ),
-                  },
-                ),
-                const SizedBox(height: 24),
-              ],
-            ),
-          ),
+          controller: _scrollController,
+          child: pageContent,
         ),
       ),
     );

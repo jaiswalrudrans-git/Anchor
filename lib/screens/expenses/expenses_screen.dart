@@ -5,8 +5,10 @@ import '../../core/constants/dimens.dart';
 import '../../core/constants/theme.dart';
 import '../../core/services/expense_reset_service.dart';
 import '../../core/utils/app_log.dart';
+import '../../core/utils/responsive.dart';
 import '../../providers/expenses_providers.dart';
 import '../../widgets/layout/app_page_header.dart';
+import '../../widgets/layout/large_title_header.dart';
 import '../../widgets/notifications/notification_hint_banner.dart';
 import '../../widgets/responsive/page_container.dart';
 import 'widgets/add_transaction_sheet.dart';
@@ -30,7 +32,14 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 }
 
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
+  final ScrollController _scrollController = ScrollController();
   int _selectedSegment = 0; // 0 = Ledger, 1 = History
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -63,22 +72,67 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
     const bottomPadding = 12.0;
 
     final isCurrent = ref.watch(isCurrentMonthSelectedProvider);
+    final isCompact = Breakpoints.isCompact(context);
+
+    final headerActions = [
+      if (isCurrent)
+        AppHeaderAction(
+          key: const Key('add_transaction_button'),
+          icon: Icons.add,
+          label: 'Log',
+          filled: true,
+          onPressed: () => AddTransactionSheet.show(context),
+        ),
+    ];
+
+    if (isCompact) {
+      return Scaffold(
+        body: NotificationListener<ScrollEndNotification>(
+          onNotification: (notification) {
+            if (notification.depth == 0) {
+              LargeTitleHeader.handleScrollEnd(
+                notification,
+                _scrollController,
+                context: context,
+              );
+            }
+            return false;
+          },
+          child: NestedScrollView(
+            controller: _scrollController,
+            headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              LargeTitleHeader(
+                title: 'Expenses',
+                onRefresh: _runRolloverAndRefresh,
+                refreshKey: const Key('expenses_refresh_button'),
+                actions: headerActions,
+              ),
+            ],
+            body: SafeArea(
+              top: false,
+              bottom: false,
+              child: PageContainer(
+                padding: const EdgeInsets.only(
+                  left: 16.0,
+                  right: 16.0,
+                  top: 8.0,
+                  bottom: bottomPadding,
+                ),
+                child: _buildSingleColumnLayout(context, palette, false),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       appBar: AppPageHeader(
         title: 'Expenses',
         onRefresh: _runRolloverAndRefresh,
         refreshKey: const Key('expenses_refresh_button'),
-        actions: [
-          if (isCurrent)
-            AppHeaderAction(
-              key: const Key('add_transaction_button'),
-              icon: Icons.add,
-              label: 'Log',
-              filled: true,
-              onPressed: () => AddTransactionSheet.show(context),
-            ),
-        ],
+        actions: headerActions,
+        scrollController: _scrollController,
       ),
       body: SafeArea(
         bottom: false,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/constants/dimens.dart';
 import '../core/constants/theme.dart';
+import '../core/design/shapes.dart';
 
 /// Compact metric card displaying an icon, prominent value, and description label.
 class StatChip extends StatelessWidget {
@@ -29,10 +30,9 @@ class StatChip extends StatelessWidget {
         horizontal: AppDimens.space12,
         vertical: AppDimens.space8,
       ),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: AppDimens.borderRadiusSm,
-        border: Border.all(color: palette.border, width: AppDimens.hairline),
+      decoration: ShapeDecoration(
+        color: palette.fill,
+        shape: AppShapes.tileShape,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -49,19 +49,14 @@ class StatChip extends StatelessWidget {
             children: [
               Text(
                 value,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: palette.textPrimary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                style: context.text.bodyStrong.copyWith(
+                  fontFeatures: AppTypography.tabularFigures,
                   letterSpacing: -0.2,
                 ),
               ),
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w500,
+                style: context.text.micro.copyWith(
                   color: palette.textSecondary,
                 ),
               ),
@@ -74,7 +69,7 @@ class StatChip extends StatelessWidget {
     if (onTap != null) {
       return InkWell(
         onTap: onTap,
-        borderRadius: AppDimens.borderRadiusSm,
+        borderRadius: AppShapes.tileRadius,
         child: content,
       );
     }

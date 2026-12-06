@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/dimens.dart';
+import '../../core/constants/motion.dart';
+import '../../core/constants/theme.dart';
+import '../../core/design/shapes.dart';
 import '../../core/utils/responsive.dart';
 import '../../providers/sidebar_provider.dart';
 
@@ -17,14 +20,26 @@ Future<T?> showAdaptiveSheet<T>({
   Clip clipBehavior = Clip.none,
 }) {
   final isCompact = Breakpoints.isCompact(context);
+  final palette = context.palette;
+  final reduced = Motion.reduced(context);
 
   if (isCompact) {
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: isScrollControlled,
-      backgroundColor: backgroundColor,
-      shape: shape,
+      backgroundColor: backgroundColor ?? palette.cardRaised,
+      shape: shape ?? AppShapes.sheetShape,
       clipBehavior: clipBehavior,
+      showDragHandle: true,
+      sheetAnimationStyle: reduced
+          ? const AnimationStyle(
+              duration: Motion.reducedFade,
+              reverseDuration: Motion.reducedFade,
+            )
+          : AnimationStyle(
+              duration: Springs.gentle.duration,
+              reverseDuration: Springs.snappy.duration,
+            ),
       builder: builder,
     );
   } else {
@@ -46,8 +61,8 @@ Future<T?> showAdaptiveSheet<T>({
       context: context,
       builder: (ctx) {
         return Dialog(
-          backgroundColor: backgroundColor,
-          shape: shape,
+          backgroundColor: backgroundColor ?? palette.cardRaised,
+          shape: shape ?? AppShapes.dialogShape,
           clipBehavior: clipBehavior,
           insetPadding: EdgeInsets.fromLTRB(
             sidebarOffset + 24.0,

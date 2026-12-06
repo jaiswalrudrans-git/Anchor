@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../core/constants/dimens.dart';
 import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../core/utils/responsive.dart';
 import '../profile/profile_avatar.dart';
 import '../profile/profile_menu.dart';
@@ -186,7 +187,7 @@ class _AppHeaderActionState extends State<AppHeaderAction> {
 /// - 44 dp refresh IconButton with 600 ms single-turn rotation animation during reload.
 /// - Global keyboard shortcuts (`Ctrl+R` / `F5`) on Windows.
 /// - Hover (6% overlay) and focus (2 px accent ring) states on interactive elements.
-/// - 1 px bottom hairline border spanning the full page width.
+/// - 1 px bottom hairline border appearing only when scrolled.
 /// - Max width 1200 dp centered layout matching [PageContainer].
 class AppPageHeader extends StatefulWidget implements PreferredSizeWidget {
   final String title;
@@ -196,6 +197,8 @@ class AppPageHeader extends StatefulWidget implements PreferredSizeWidget {
   final double? height;
   final Key? avatarKey;
   final Key? refreshKey;
+  final bool showBottomBorder;
+  final ScrollController? scrollController;
 
   const AppPageHeader({
     super.key,
@@ -206,6 +209,8 @@ class AppPageHeader extends StatefulWidget implements PreferredSizeWidget {
     this.height,
     this.avatarKey,
     this.refreshKey,
+    this.showBottomBorder = false,
+    this.scrollController,
   });
 
   /// Computes the responsive header height based on screen height, size class, and text scale.
@@ -267,6 +272,7 @@ class _AppPageHeaderState extends State<AppPageHeader>
   bool _isAvatarFocused = false;
   bool _isRefreshHovered = false;
   bool _isRefreshFocused = false;
+  bool _isScrolled = false;
 
   @override
   void initState() {
@@ -275,10 +281,39 @@ class _AppPageHeaderState extends State<AppPageHeader>
       vsync: this,
       duration: const Duration(milliseconds: 600),
     );
+    _attachScrollController(widget.scrollController);
+  }
+
+  @override
+  void didUpdateWidget(AppPageHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scrollController != widget.scrollController) {
+      oldWidget.scrollController?.removeListener(_onScrollChanged);
+      _attachScrollController(widget.scrollController);
+    }
+  }
+
+  void _attachScrollController(ScrollController? controller) {
+    if (controller == null) {
+      _isScrolled = false;
+      return;
+    }
+    _isScrolled = controller.hasClients && controller.offset > 2.0;
+    controller.addListener(_onScrollChanged);
+  }
+
+  void _onScrollChanged() {
+    final controller = widget.scrollController;
+    if (controller == null || !controller.hasClients) return;
+    final scrolled = controller.offset > 2.0;
+    if (scrolled != _isScrolled && mounted) {
+      setState(() => _isScrolled = scrolled);
+    }
   }
 
   @override
   void dispose() {
+    widget.scrollController?.removeListener(_onScrollChanged);
     _rotationController.dispose();
     super.dispose();
   }
@@ -473,7 +508,7 @@ class _AppPageHeaderState extends State<AppPageHeader>
                   child: RotationTransition(
                     turns: _rotationController,
                     child: Icon(
-                      Icons.refresh,
+                      AppIcons.refresh,
                       size: AppDimens.headerRefreshIconSize,
                       color: _isRefreshing
                           ? palette.textMuted
@@ -505,17 +540,14 @@ class _AppPageHeaderState extends State<AppPageHeader>
 
     final effectiveHeight = widget.height ?? AppPageHeader.computeHeight(context);
 
-    final titleStyle = TextStyle(
+    final titleStyle = context.text.title.copyWith(
       fontSize: isShort ? 16.0 : 20.0,
       fontWeight: FontWeight.w700,
-      letterSpacing: -0.4,
       color: palette.textPrimary,
       height: 1.2,
     );
 
-    final subtitleStyle = TextStyle(
-      fontSize: 12.0,
-      fontWeight: FontWeight.w500,
+    final subtitleStyle = context.text.caption.copyWith(
       color: palette.textSecondary,
       height: 1.2,
     );
@@ -631,17 +663,21 @@ class _AppPageHeaderState extends State<AppPageHeader>
       ),
     ));
 
+    final hasBottomBorder = widget.showBottomBorder || _isScrolled;
+
     return Container(
       width: double.infinity,
       height: effectiveHeight + topInset,
       decoration: BoxDecoration(
         color: palette.background,
-        border: Border(
-          bottom: BorderSide(
-            color: palette.border,
-            width: AppDimens.hairline,
-          ),
-        ),
+        border: hasBottomBorder
+            ? Border(
+                bottom: BorderSide(
+                  color: palette.border,
+                  width: AppDimens.hairline,
+                ),
+              )
+            : null,
       ),
       child: SafeArea(
         top: topInset > 0,

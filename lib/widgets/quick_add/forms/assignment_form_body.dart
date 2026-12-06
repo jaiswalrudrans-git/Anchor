@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/constants/dimens.dart';
 import '../../../core/constants/theme.dart';
+import '../../../core/design/app_icons.dart';
 import '../../../models/subject.dart';
 import '../../../providers/academics_providers.dart';
 import '../../notifications/reminder_time_sheet.dart';
@@ -197,7 +198,7 @@ class AssignmentExtraReminderRow extends StatelessWidget {
             ActionChip(
               key: const Key('assignment_extra_date_chip'),
               avatar: Icon(
-                Icons.calendar_today_outlined,
+                AppIcons.calendar,
                 size: 14,
                 color: palette.textSecondary,
               ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/habit_icons.dart';
 import '../../../core/constants/theme.dart';
+import '../../../core/design/app_icons.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../providers/habits_providers.dart';
 import '../../app_card.dart';
@@ -33,14 +34,14 @@ class HabitTodayChecklist extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const EmptyState(
-              icon: Icons.repeat_outlined,
+              icon: AppIcons.repeat,
               title: 'No habits yet',
               message: 'Set up habits in the Habits tab.',
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
               key: const Key('quick_add_open_habits_button'),
-              icon: const Icon(Icons.arrow_forward, size: 16),
+              icon: const Icon(AppIcons.arrowRight, size: 16),
               label: const Text('Open Habits'),
               onPressed: onOpenHabits,
             ),
@@ -130,7 +131,7 @@ class HabitTodayChecklist extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.local_fire_department,
+                              AppIcons.navHabitsSelected,
                               size: 14,
                               color: streak > 0
                                   ? palette.accent

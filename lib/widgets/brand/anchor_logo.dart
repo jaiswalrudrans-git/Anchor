@@ -66,7 +66,7 @@ class AnchorTile extends StatelessWidget {
 }
 
 /// Anchor wordmark lockup widget.
-/// Combines `AnchorMark` with lowercase `anchor` in Inter SemiBold with -0.5 letter-spacing.
+/// Combines `AnchorMark` with lowercase `anchor` in Manrope SemiBold with -0.5 letter-spacing.
 class AnchorWordmark extends StatelessWidget {
   final double markSize;
   final TextStyle? style;
@@ -83,7 +83,7 @@ class AnchorWordmark extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final defaultStyle = TextStyle(
-      fontFamily: 'Inter',
+      fontFamily: AppTypography.fontFamily,
       fontWeight: FontWeight.w600,
       fontSize: markSize * 0.85,
       letterSpacing: -0.5,

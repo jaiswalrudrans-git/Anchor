@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../core/constants/theme.dart';
+import '../core/design/app_icons.dart';
+import '../core/design/shapes.dart';
 
 /// Polished empty state placeholder widget.
-/// Features an icon within an accentSoft circle, title, secondary message, and optional CTA action.
+/// Features an icon within an accentSoft squircle, headline, body message, and optional CTA action.
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -12,7 +14,7 @@ class EmptyState extends StatelessWidget {
 
   const EmptyState({
     super.key,
-    this.icon = Icons.inbox_outlined,
+    this.icon = AppIcons.empty,
     required this.title,
     this.message,
     this.action,
@@ -33,33 +35,25 @@ class EmptyState extends StatelessWidget {
             Container(
               width: 52,
               height: 52,
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: palette.accentSoft,
-                shape: BoxShape.circle,
-                border: Border.all(color: palette.border, width: 1),
+                shape: AppShapes.tileShape,
               ),
-              child: Icon(icon, size: 26, color: palette.accent),
+              child: Icon(icon, size: AppIcons.size24, color: palette.accent),
             ),
             const SizedBox(height: 12),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: palette.textPrimary,
-                letterSpacing: -0.2,
-              ),
+              style: context.text.headline,
             ),
             if (message != null) ...[
               const SizedBox(height: 6),
               Text(
                 message!,
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
+                style: context.text.body.copyWith(
                   color: palette.textSecondary,
-                  height: 1.3,
                 ),
               ),
             ],

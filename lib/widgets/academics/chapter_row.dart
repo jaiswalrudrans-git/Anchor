@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/dimens.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../models/chapter.dart';
 import '../../providers/academics_providers.dart';
 import '../../screens/academics/widgets/chapter_vault_sheet.dart';
@@ -176,7 +177,7 @@ class _ChapterRowState extends ConsumerState<ChapterRow> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.attach_file,
+                      AppIcons.attach,
                       size: 11,
                       color: fileCount > 0 ? palette.accent : palette.textMuted,
                     ),
@@ -200,7 +201,7 @@ class _ChapterRowState extends ConsumerState<ChapterRow> {
               // Context menu (rename / delete)
               PopupMenuButton<String>(
                 icon: Icon(
-                  Icons.more_vert,
+                  AppIcons.moreVert,
                   size: 16,
                   color: palette.textSecondary,
                 ),

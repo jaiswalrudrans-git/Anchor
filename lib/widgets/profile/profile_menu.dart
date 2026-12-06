@@ -6,10 +6,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/constants/dimens.dart';
 import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
+import '../../core/design/shapes.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/notification_service.dart';
+import '../../core/utils/haptics.dart';
 import '../../core/utils/responsive.dart';
 import '../../screens/notifications/notifications_screen.dart';
+import '../app_card.dart';
 import '../brand/anchor_logo.dart';
 import '../motion/animated_progress_bar.dart';
 import '../motion/pressable_scale.dart';
@@ -26,17 +30,23 @@ class ProfileMenu extends ConsumerStatefulWidget {
   /// - Medium / Expanded (>= 600 dp): Anchored popover dialog (width 340)
   static Future<void> show(BuildContext context) {
     final isCompact = Breakpoints.isCompact(context);
+    final reduced = Motion.reduced(context);
 
     if (isCompact) {
       return showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         backgroundColor: context.palette.cardRaised,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppDimens.radiusXl),
-          ),
-        ),
+        shape: AppShapes.sheetShape,
+        sheetAnimationStyle: reduced
+            ? const AnimationStyle(
+                duration: Motion.reducedFade,
+                reverseDuration: Motion.reducedFade,
+              )
+            : AnimationStyle(
+                duration: Springs.gentle.duration,
+                reverseDuration: Springs.snappy.duration,
+              ),
         builder: (ctx) => DraggableScrollableSheet(
           expand: false,
           initialChildSize: 0.85,
@@ -68,20 +78,10 @@ class ProfileMenu extends ConsumerStatefulWidget {
               child: Container(
                 width: 340,
                 constraints: const BoxConstraints(maxHeight: 640),
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: ctx.palette.cardRaised,
-                  borderRadius: AppDimens.borderRadiusLg,
-                  border: Border.all(
-                    color: ctx.palette.border,
-                    width: AppDimens.hairline,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: ctx.palette.scrim.withValues(alpha: 0.15),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+                  shape: AppShapes.dialogShape,
+                  shadows: ctx.palette.shadowPop,
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: const ProfileMenuContent(),
@@ -221,7 +221,7 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
             ),
           ),
 
-          // 1. User Header
+          // 1. User Header (avatar 48, name headline, email caption)
           Row(
             children: [
               const ProfileAvatar(size: 48),
@@ -232,20 +232,14 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
                   children: [
                     Text(
                       ProfileAvatar.getDisplayName(user),
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: palette.textPrimary,
-                        letterSpacing: -0.2,
-                      ),
+                      style: context.text.headline,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
                       user?.email ?? 'Signed In',
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: context.text.caption.copyWith(
                         color: palette.textSecondary,
                       ),
                       maxLines: 1,
@@ -261,47 +255,47 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
           Divider(height: 1, color: palette.border),
           const SizedBox(height: 16),
 
-          // 2. Appearance Section (Light | Dark | System)
+          // 2. Appearance Section (Light | Dark | System) with spring thumb
           Text(
             'APPEARANCE',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+            style: context.text.micro.copyWith(
               color: palette.textSecondary,
               letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 10),
-          SegmentedButton<ThemeMode>(
-            segments: const [
-              ButtonSegment<ThemeMode>(
+          _SpringSegmentedControl<ThemeMode>(
+            value: themeState.mode,
+            items: const [
+              _SegmentOption(
                 value: ThemeMode.light,
-                label: Text('Light'),
-                icon: Icon(Icons.light_mode_outlined, size: 16),
+                label: 'Light',
+                icon: AppIcons.lightMode,
               ),
-              ButtonSegment<ThemeMode>(
+              _SegmentOption(
                 value: ThemeMode.dark,
-                label: Text('Dark'),
-                icon: Icon(Icons.dark_mode_outlined, size: 16),
+                label: 'Dark',
+                icon: AppIcons.darkMode,
               ),
-              ButtonSegment<ThemeMode>(
+              _SegmentOption(
                 value: ThemeMode.system,
-                label: Text('System'),
-                icon: Icon(Icons.brightness_auto_outlined, size: 16),
+                label: 'System',
+                icon: AppIcons.autoMode,
               ),
             ],
-            selected: {themeState.mode},
-            onSelectionChanged: (newSelection) {
-              ref
-                  .read(themeControllerProvider.notifier)
-                  .setThemeMode(newSelection.first);
+            onChanged: (mode) {
+              Haptics.selection();
+              ref.read(themeControllerProvider.notifier).setThemeMode(mode);
             },
           ),
           if (themeState.mode == ThemeMode.system) ...[
             const SizedBox(height: 6),
             Text(
               'Follows your device',
-              style: TextStyle(fontSize: 11, color: palette.textMuted),
+              style: context.text.caption.copyWith(
+                fontSize: 11,
+                color: palette.textMuted,
+              ),
             ),
           ],
 
@@ -309,12 +303,10 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
           Divider(height: 1, color: palette.border),
           const SizedBox(height: 16),
 
-          // 3. Accent Color Section
+          // 3. Accent Color Section (36 dp circles, 2 px textPrimary ring on selected)
           Text(
             'ACCENT COLOR',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+            style: context.text.micro.copyWith(
               color: palette.textSecondary,
               letterSpacing: 0.8,
             ),
@@ -337,6 +329,7 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
                 child: PressableScale(
                   key: Key('accent_swatch_${accent.id}'),
                   onTap: () {
+                    Haptics.selection();
                     ref
                         .read(themeControllerProvider.notifier)
                         .setAccent(accent);
@@ -345,35 +338,28 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 40,
-                        height: 40,
+                        width: 36,
+                        height: 36,
                         decoration: BoxDecoration(
                           color: swatchColor,
                           shape: BoxShape.circle,
                           border: isSelected
                               ? Border.all(
-                                  color: palette.textPrimary.withValues(
-                                    alpha: 0.9,
-                                  ),
-                                  width: 2.5,
+                                  color: palette.textPrimary,
+                                  width: 2.0,
                                 )
-                              : Border.all(
-                                  color: palette.border,
-                                  width: AppDimens.hairline,
-                                ),
+                              : null,
                         ),
                         child: isSelected
-                            ? Icon(Icons.check, size: 20, color: onColor)
+                            ? Icon(AppIcons.check, size: AppIcons.size18, color: onColor)
                             : null,
                       ),
                       const SizedBox(height: 4),
                       Text(
                         accent.displayName,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: isSelected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
+                        style: context.text.micro.copyWith(
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.w500,
                           color: isSelected
                               ? palette.textPrimary
                               : palette.textSecondary,
@@ -389,19 +375,20 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
           const SizedBox(height: 14),
           Text(
             'Switch the accent whenever you want a fresh look.',
-            style: TextStyle(fontSize: 11, color: palette.textSecondary),
+            style: context.text.caption.copyWith(
+              fontSize: 11,
+              color: palette.textSecondary,
+            ),
           ),
 
           const SizedBox(height: 20),
           Divider(height: 1, color: palette.border),
           const SizedBox(height: 16),
 
-          // 4. Motion / Animations Section
+          // 4. Motion / Animations Section (spring thumb segmented control)
           Text(
             'ANIMATIONS',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+            style: context.text.micro.copyWith(
               color: palette.textSecondary,
               letterSpacing: 0.8,
             ),
@@ -413,33 +400,29 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SegmentedButton<MotionMode>(
-                    segments: const [
-                      ButtonSegment<MotionMode>(
-                        value: MotionMode.full,
-                        label: Text('Full'),
-                      ),
-                      ButtonSegment<MotionMode>(
+                  _SpringSegmentedControl<MotionMode>(
+                    value: activeMotion,
+                    items: const [
+                      _SegmentOption(value: MotionMode.full, label: 'Full'),
+                      _SegmentOption(
                         value: MotionMode.reduced,
-                        label: Text('Reduced'),
+                        label: 'Reduced',
                       ),
-                      ButtonSegment<MotionMode>(
-                        value: MotionMode.system,
-                        label: Text('System'),
-                      ),
+                      _SegmentOption(value: MotionMode.system, label: 'System'),
                     ],
-                    selected: {activeMotion},
-                    onSelectionChanged: (newSelection) {
-                      ref
-                          .read(motionModeProvider.notifier)
-                          .setMode(newSelection.first);
+                    onChanged: (mode) {
+                      Haptics.selection();
+                      ref.read(motionModeProvider.notifier).setMode(mode);
                     },
                   ),
                   if (activeMotion == MotionMode.system) ...[
                     const SizedBox(height: 6),
                     Text(
                       'Follows your device settings',
-                      style: TextStyle(fontSize: 11, color: palette.textMuted),
+                      style: context.text.caption.copyWith(
+                        fontSize: 11,
+                        color: palette.textMuted,
+                      ),
                     ),
                   ],
                 ],
@@ -451,27 +434,17 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
           Divider(height: 1, color: palette.border),
           const SizedBox(height: 16),
 
-          // 5. Live Preview Strip
+          // 5. Compact Live Preview Strip
           Text(
             'PREVIEW',
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
+            style: context.text.micro.copyWith(
               color: palette.textSecondary,
               letterSpacing: 0.8,
             ),
           ),
           const SizedBox(height: 10),
-          Container(
+          AppCard.tonal(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: palette.card,
-              borderRadius: AppDimens.borderRadiusMd,
-              border: Border.all(
-                color: palette.border,
-                width: AppDimens.hairline,
-              ),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -510,7 +483,7 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
                         borderRadius: BorderRadius.circular(5),
                       ),
                       child: Icon(
-                        Icons.check,
+                        AppIcons.check,
                         size: 12,
                         color: palette.onAccent,
                       ),
@@ -534,7 +507,7 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
                 Row(
                   children: [
                     StatChip(
-                      icon: Icons.local_fire_department,
+                      icon: AppIcons.navHabitsSelected,
                       value: '7',
                       label: 'Day streak',
                       iconColor: palette.accent,
@@ -554,8 +527,8 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
             key: const Key('profile_menu_notifications_row'),
             contentPadding: EdgeInsets.zero,
             leading: Icon(
-              Icons.notifications_outlined,
-              size: 20,
+              AppIcons.bell,
+              size: AppIcons.size20,
               color: palette.textPrimary,
             ),
             title: Text(
@@ -567,8 +540,8 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
               ),
             ),
             trailing: Icon(
-              Icons.chevron_right,
-              size: 18,
+              AppIcons.chevronRight,
+              size: AppIcons.size18,
               color: palette.textMuted,
             ),
             onTap: () {
@@ -577,26 +550,43 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
             },
           ),
 
-          Divider(height: 1, color: palette.border),
-          const SizedBox(height: 4),
+          const SizedBox(height: 10),
 
-          // 5. Account Section: Sign Out
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.logout, size: 20, color: palette.danger),
-            title: Text(
-              'Sign out',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: palette.danger,
+          // 6. Account Section: Sign Out (destructive tonal row)
+          Material(
+            color: palette.dangerSoft,
+            shape: AppShapes.tileShape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _handleSignOut(context),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      AppIcons.signOut,
+                      size: AppIcons.size20,
+                      color: palette.danger,
+                    ),
+                    const SizedBox(width: 12),
+                    Text(
+                      'Sign out',
+                      style: context.text.bodyStrong.copyWith(
+                        fontSize: 14,
+                        color: palette.danger,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            onTap: () => _handleSignOut(context),
           ),
 
-          const SizedBox(height: 12),
-          // 6. Version Footer
+          const SizedBox(height: 16),
+          // 7. Version Footer
           Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -606,13 +596,132 @@ class _ProfileMenuContentState extends ConsumerState<ProfileMenuContent> {
                 const SizedBox(width: 6),
                 Text(
                   'Anchor v$_version',
-                  style: TextStyle(fontSize: 11, color: palette.textMuted),
+                  style: context.text.caption.copyWith(
+                    fontSize: 11,
+                    color: palette.textMuted,
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 8),
         ],
+      ),
+    );
+  }
+}
+
+class _SegmentOption<T> {
+  final T value;
+  final String label;
+  final IconData? icon;
+
+  const _SegmentOption({
+    required this.value,
+    required this.label,
+    this.icon,
+  });
+}
+
+/// Segmented control with a sliding [Springs.snappy] thumb on a `fill` track.
+class _SpringSegmentedControl<T> extends StatelessWidget {
+  final T value;
+  final List<_SegmentOption<T>> items;
+  final ValueChanged<T> onChanged;
+
+  const _SpringSegmentedControl({
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final reduced = Motion.reduced(context);
+    final selectedIndex = items.indexWhere((e) => e.value == value).clamp(0, items.length - 1);
+
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.all(3),
+      decoration: ShapeDecoration(
+        color: palette.fill,
+        shape: AppShapes.tileShape,
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final itemWidth = constraints.maxWidth / items.length;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: reduced ? Duration.zero : Springs.snappy.duration,
+                curve: Springs.snappy.curve,
+                left: selectedIndex * itemWidth,
+                top: 0,
+                bottom: 0,
+                width: itemWidth,
+                child: Container(
+                  decoration: ShapeDecoration(
+                    color: palette.cardRaised,
+                    shape: AppShapes.squircle(13),
+                    shadows: palette.shadowSoft,
+                  ),
+                ),
+              ),
+              Row(
+                children: items.map((item) {
+                  final isSelected = item.value == value;
+                  return Expanded(
+                    child: Semantics(
+                      button: true,
+                      selected: isSelected,
+                      label: item.label,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (!isSelected) onChanged(item.value);
+                        },
+                        child: Center(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (item.icon != null) ...[
+                                Icon(
+                                  item.icon,
+                                  size: 15,
+                                  color: isSelected
+                                      ? palette.textPrimary
+                                      : palette.textSecondary,
+                                ),
+                                const SizedBox(width: 5),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.text.label.copyWith(
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: isSelected
+                                        ? palette.textPrimary
+                                        : palette.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

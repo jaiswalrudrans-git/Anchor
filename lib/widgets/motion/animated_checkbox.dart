@@ -31,16 +31,14 @@ class _AnimatedCheckboxState extends State<AnimatedCheckbox>
   @override
   void initState() {
     super.initState();
-    final duration = widget.playful
-        ? const Duration(milliseconds: 350)
-        : const Duration(milliseconds: 180);
+    final spring = widget.playful ? Springs.bouncy : Springs.snappy;
     _controller = AnimationController(
       vsync: this,
-      duration: duration,
+      duration: spring.duration,
       value: widget.value ? 1.0 : 0.0,
     );
 
-    final curve = widget.playful ? Curves.easeOutCubic : Motion.standard;
+    final curve = spring.curve;
 
     _scaleAnimation = TweenSequence<double>([
       TweenSequenceItem(
@@ -101,9 +99,13 @@ class _AnimatedCheckboxState extends State<AnimatedCheckbox>
                 height: widget.size,
                 decoration: BoxDecoration(
                   color: Color.lerp(Colors.transparent, palette.accent, t),
-                  borderRadius: BorderRadius.circular(6.0),
+                  shape: BoxShape.circle,
                   border: Border.all(
-                    color: Color.lerp(palette.border, palette.accent, t)!,
+                    color: Color.lerp(
+                      palette.textTertiary,
+                      palette.accent,
+                      t,
+                    )!,
                     width: 1.5,
                   ),
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/dimens.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../core/services/notification_scheduler.dart';
 import 'reminder_time_sheet.dart';
 
@@ -87,8 +88,8 @@ class HabitReminderSection extends StatelessWidget {
               Row(
                 children: [
                   Icon(
-                    Icons.notifications_outlined,
-                    size: 18,
+                    AppIcons.bell,
+                    size: AppIcons.size18,
                     color: palette.textSecondary,
                   ),
                   const SizedBox(width: 8),
@@ -120,7 +121,7 @@ class HabitReminderSection extends StatelessWidget {
                 ActionChip(
                   key: const Key('habit_start_time_chip'),
                   avatar: Icon(
-                    Icons.schedule,
+                    AppIcons.clock,
                     size: 14,
                     color: palette.accent,
                   ),
@@ -143,7 +144,7 @@ class HabitReminderSection extends StatelessWidget {
                   ActionChip(
                     key: const Key('habit_until_time_chip'),
                     avatar: Icon(
-                      Icons.schedule_outlined,
+                      AppIcons.clock,
                       size: 14,
                       color: palette.textSecondary,
                     ),

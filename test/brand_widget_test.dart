@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:anchor/core/constants/motion.dart';
 import 'package:anchor/core/constants/theme.dart';
 import 'package:anchor/screens/auth_screen.dart';
 import 'package:anchor/screens/boot_screen.dart';
@@ -156,6 +157,9 @@ void main() {
     });
 
     testWidgets('respects reduced motion setting', (tester) async {
+      Motion.currentMode = MotionMode.system;
+      addTearDown(() => Motion.currentMode = MotionMode.full);
+
       await tester.pumpWidget(
         _buildThemedTestHarness(
           child: const BootScreen(),

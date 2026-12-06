@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../core/constants/dimens.dart';
 import '../core/constants/motion.dart';
 import '../core/constants/theme.dart';
+import '../core/design/shapes.dart';
 
 /// Subtle pulsing skeleton box placeholder for loading states.
 class SkeletonBox extends StatefulWidget {
@@ -64,9 +64,11 @@ class _SkeletonBoxState extends State<SkeletonBox>
     }
 
     final palette = context.palette;
-    final r = widget.shape == BoxShape.circle
-        ? null
-        : (widget.borderRadius ?? AppDimens.borderRadiusSm);
+    final ShapeBorder boxShape = widget.shape == BoxShape.circle
+        ? const CircleBorder()
+        : AppShapes.squircle(
+            widget.borderRadius?.topLeft.x ?? AppShapes.tile,
+          );
 
     return AnimatedBuilder(
       animation: _opacityAnim,
@@ -76,10 +78,9 @@ class _SkeletonBoxState extends State<SkeletonBox>
           child: Container(
             width: widget.width,
             height: widget.height,
-            decoration: BoxDecoration(
-              color: palette.border,
-              shape: widget.shape,
-              borderRadius: r,
+            decoration: ShapeDecoration(
+              color: palette.fill,
+              shape: boxShape,
             ),
           ),
         );

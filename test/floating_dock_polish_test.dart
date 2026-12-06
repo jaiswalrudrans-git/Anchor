@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:anchor/core/constants/motion.dart';
 import 'package:anchor/core/constants/theme.dart';
 import 'package:anchor/screens/main_shell.dart';
 import 'package:anchor/widgets/navigation/floating_dock.dart';
@@ -275,6 +276,9 @@ void main() {
     });
 
     testWidgets('Reduced motion jumps instantly', (tester) async {
+      Motion.currentMode = MotionMode.system;
+      addTearDown(() => Motion.currentMode = MotionMode.full);
+
       tester.view.physicalSize = const Size(360, 640);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);

@@ -275,7 +275,10 @@ void main() {
         // Check initial light theme
         BuildContext context = tester.element(find.byType(HomeScreen));
         expect(Theme.of(context).brightness, Brightness.light);
-        expect(context.palette.background, const Color(0xFFFFFFFF));
+        expect(
+          context.palette.background,
+          AppPalette.light(AppAccent.iris).background,
+        );
 
         // Switch to dark mode
         final container = ProviderScope.containerOf(context);
@@ -286,7 +289,10 @@ void main() {
 
         context = tester.element(find.byType(HomeScreen));
         expect(Theme.of(context).brightness, Brightness.dark);
-        expect(context.palette.background, const Color(0xFF0E0E10));
+        expect(
+          context.palette.background,
+          AppPalette.dark(AppAccent.iris).background,
+        );
 
         // Switch accent to Jade
         container

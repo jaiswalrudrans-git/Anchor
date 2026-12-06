@@ -5,7 +5,20 @@ import 'package:flutter/material.dart';
 import '../../core/constants/dimens.dart';
 import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../core/utils/haptics.dart';
+
+const double _kDockHeight = 64.0;
+const double _kDockRadius = 32.0;
+const double _kDockHeightShort = 56.0;
+const double _kDockRadiusShort = 28.0;
+const double _kBubbleDiameter = 52.0;
+const double _kBubbleDiameterShort = 44.0;
+const double _kBubbleLift = 13.0;
+const double _kBubbleLiftShort = 11.0;
+const double _kNotchGap = 5.0;
+const double _kNotchRadius = (_kBubbleDiameter / 2.0) + _kNotchGap; // 31.0
+const double _kNotchRadiusShort = (_kBubbleDiameterShort / 2.0) + _kNotchGap; // 27.0
 
 /// Destination item for shell navigation.
 class DockDestination {
@@ -30,9 +43,9 @@ class DockShape {
   final double shoulderWidth;
 
   const DockShape({
-    this.cornerRadius = AppDimens.dockRadius,
-    this.notchRadius = AppDimens.notchRadius,
-    this.bubbleLift = AppDimens.bubbleLift,
+    this.cornerRadius = _kDockRadius,
+    this.notchRadius = _kNotchRadius,
+    this.bubbleLift = _kBubbleLift,
     this.shoulderWidth = AppDimens.shoulderWidth,
   });
 
@@ -126,7 +139,7 @@ class DockClipper extends CustomClipper<Path> {
   }
 }
 
-/// CustomPainter rendering dock fill, subtle shadow, and 1px border.
+/// CustomPainter rendering borderless dock fill and soft shadowPop in light mode.
 class DockShapePainter extends CustomPainter {
   final double position;
   final DockShape shape;
@@ -142,29 +155,24 @@ class DockShapePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = shape.buildPath(Offset.zero & size, position);
 
-    // Subtle soft shadow in light mode only
+    // Soft shadowPop in light mode only; tonal lift in dark mode
     if (!palette.isDark) {
-      final shadowPaint = Paint()
-        ..color = palette.scrim.withValues(alpha: 0.08)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12.0);
-      canvas.save();
-      canvas.translate(0, 4);
-      canvas.drawPath(path, shadowPaint);
-      canvas.restore();
+      for (final shadow in palette.shadowPop) {
+        final shadowPaint = Paint()
+          ..color = shadow.color
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, shadow.blurRadius);
+        canvas.save();
+        canvas.translate(shadow.offset.dx, shadow.offset.dy);
+        canvas.drawPath(path, shadowPaint);
+        canvas.restore();
+      }
     }
 
-    // Dock surface fill (cardRaised)
+    // Borderless dock surface fill (cardRaised)
     final fillPaint = Paint()
       ..color = palette.cardRaised
       ..style = PaintingStyle.fill;
     canvas.drawPath(path, fillPaint);
-
-    // 1px border stroke following the full outline (including notch)
-    final borderPaint = Paint()
-      ..color = palette.border
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
-    canvas.drawPath(path, borderPaint);
   }
 
   @override
@@ -176,8 +184,8 @@ class DockShapePainter extends CustomPainter {
 }
 
 /// Round bubble representing the selected destination.
-/// Sits in the curved notch, lifts 14 dp above the dock top,
-/// features accentSoft fill, 2px accent border ring, and accent icon.
+/// Sits in the curved notch, features accentSoft fill,
+/// 1 px accent at 30% edge only (no heavy ring), and accent icon.
 class DockBubble extends StatelessWidget {
   final IconData icon;
   final double diameter;
@@ -188,7 +196,7 @@ class DockBubble extends StatelessWidget {
   const DockBubble({
     super.key,
     required this.icon,
-    this.diameter = AppDimens.bubbleDiameter,
+    this.diameter = _kBubbleDiameter,
     this.scale = 1.0,
     this.popLift = 0.0,
     required this.palette,
@@ -206,12 +214,15 @@ class DockBubble extends StatelessWidget {
           decoration: BoxDecoration(
             color: palette.accentSoft,
             shape: BoxShape.circle,
-            border: Border.all(color: palette.accent, width: 2.0),
+            border: Border.all(
+              color: palette.accent.withValues(alpha: 0.30),
+              width: 1.0,
+            ),
           ),
           child: Center(
             child: Icon(
               icon,
-              size: diameter * 0.46, // ~26 dp for 56 dp bubble
+              size: AppIcons.size22,
               color: palette.accent,
             ),
           ),
@@ -262,7 +273,7 @@ class _FloatingDockState extends State<FloatingDock>
 
     _glideController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 320),
+      duration: Springs.gentle.duration,
     );
     _glideAnimation =
         Tween<double>(
@@ -271,16 +282,16 @@ class _FloatingDockState extends State<FloatingDock>
         ).animate(
           CurvedAnimation(
             parent: _glideController,
-            curve: Curves.easeInOutCubic,
+            curve: Springs.gentle.curve,
           ),
         );
 
     _popController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 180),
+      duration: Springs.snappy.duration,
     );
     _popAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _popController, curve: Curves.easeOutBack),
+      CurvedAnimation(parent: _popController, curve: Springs.snappy.curve),
     );
   }
 
@@ -313,7 +324,7 @@ class _FloatingDockState extends State<FloatingDock>
       return;
     }
 
-    Haptics.light();
+    Haptics.selection();
 
     _targetIcon = widget.destinations[newIndex].selectedIcon;
     final startIndex = _glideAnimation.value;
@@ -322,7 +333,7 @@ class _FloatingDockState extends State<FloatingDock>
         .animate(
           CurvedAnimation(
             parent: _glideController,
-            curve: Curves.easeInOutCubic,
+            curve: Springs.gentle.curve,
           ),
         );
 
@@ -355,21 +366,12 @@ class _FloatingDockState extends State<FloatingDock>
     final palette = context.palette;
     final isShort = MediaQuery.sizeOf(context).height < 480;
 
-    final dockHeight = isShort
-        ? AppDimens.dockHeightShort
-        : AppDimens.dockHeight;
-    final dockRadius = isShort
-        ? AppDimens.dockRadiusShort
-        : AppDimens.dockRadius;
-    final bubbleDiameter = isShort
-        ? AppDimens.bubbleDiameterShort
-        : AppDimens.bubbleDiameter;
-    final bubbleLift = isShort
-        ? AppDimens.bubbleLiftShort
-        : AppDimens.bubbleLift;
-    final notchRadius = isShort
-        ? AppDimens.notchRadiusShort
-        : AppDimens.notchRadius;
+    final dockHeight = isShort ? _kDockHeightShort : _kDockHeight;
+    final dockRadius = isShort ? _kDockRadiusShort : _kDockRadius;
+    final bubbleDiameter =
+        isShort ? _kBubbleDiameterShort : _kBubbleDiameter;
+    final bubbleLift = isShort ? _kBubbleLiftShort : _kBubbleLift;
+    final notchRadius = isShort ? _kNotchRadiusShort : _kNotchRadius;
 
     final shape = DockShape(
       cornerRadius: dockRadius,
@@ -460,7 +462,7 @@ class _FloatingDockState extends State<FloatingDock>
                                         opacity: iconOpacity,
                                         child: Icon(
                                           dest.icon,
-                                          size: 24.0,
+                                          size: AppIcons.size22,
                                           color: palette.textSecondary,
                                         ),
                                       ),
@@ -471,8 +473,7 @@ class _FloatingDockState extends State<FloatingDock>
                                           child: Text(
                                             dest.label,
                                             maxLines: 1,
-                                            style: TextStyle(
-                                              fontSize: 11.0,
+                                            style: context.text.micro.copyWith(
                                               fontWeight: isSelected
                                                   ? FontWeight.w600
                                                   : FontWeight.w500,

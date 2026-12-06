@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/dimens.dart';
 import '../../core/constants/motion.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../core/utils/date_utils.dart';
 import '../../core/utils/responsive.dart';
 import '../../models/academic_item.dart';
@@ -229,7 +230,7 @@ class _AssignmentTileState extends ConsumerState<AssignmentTile> {
                                 if (widget.item.remindAt != null) ...[
                                   const SizedBox(width: 8),
                                   Icon(
-                                    Icons.notifications_none_outlined,
+                                    AppIcons.bell,
                                     size: 12,
                                     color: palette.accent,
                                   ),
@@ -261,8 +262,8 @@ class _AssignmentTileState extends ConsumerState<AssignmentTile> {
                         IconButton(
                           key: ValueKey('delete_assignment_${widget.item.id}'),
                           icon: Icon(
-                            Icons.delete_outline,
-                            size: 18,
+                            AppIcons.delete,
+                            size: AppIcons.size18,
                             color: palette.textSecondary,
                           ),
                           tooltip: 'Delete assignment',

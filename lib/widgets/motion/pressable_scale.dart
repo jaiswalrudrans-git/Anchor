@@ -28,7 +28,10 @@ class _PressableScaleState extends State<PressableScale> {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveDuration = Motion.duration(context, widget.duration);
+    final effectiveDuration = Motion.reduced(context)
+        ? Duration.zero
+        : Motion.springDuration(context, Springs.snappy);
+    final effectiveCurve = Motion.springCurve(context, Springs.snappy);
 
     return FocusableActionDetector(
       enabled: widget.onTap != null,
@@ -53,7 +56,7 @@ class _PressableScaleState extends State<PressableScale> {
         child: AnimatedScale(
           scale: _isPressed ? widget.targetScale : 1.0,
           duration: effectiveDuration,
-          curve: Motion.standard,
+          curve: effectiveCurve,
           child: widget.child,
         ),
       ),

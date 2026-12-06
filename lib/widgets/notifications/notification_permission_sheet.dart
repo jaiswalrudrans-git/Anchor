@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/dimens.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../providers/notification_providers.dart';
 import '../../widgets/motion/pressable_scale.dart';
 import '../../widgets/responsive/adaptive_sheet.dart';
@@ -38,7 +39,7 @@ class NotificationPermissionSheet extends ConsumerWidget {
               shape: BoxShape.circle,
             ),
             child: Icon(
-              Icons.notifications_active_outlined,
+              AppIcons.bellRing,
               size: 28,
               color: palette.accent,
             ),

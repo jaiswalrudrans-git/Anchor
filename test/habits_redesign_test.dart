@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:anchor/core/constants/habit_icons.dart';
 import 'package:anchor/core/constants/theme.dart';
 import 'package:anchor/core/utils/date_utils.dart';
 import 'package:anchor/core/utils/streak_utils.dart';
@@ -426,7 +427,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const Key('habit_card_h1')),
-          matching: find.byIcon(Icons.fitness_center),
+          matching: find.byIcon(HabitIcons.getIcon('fitness_center')),
         ),
         findsOneWidget,
       );

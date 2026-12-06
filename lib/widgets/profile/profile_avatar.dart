@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../../core/constants/dimens.dart';
 import '../../core/constants/theme.dart';
 import '../motion/pressable_scale.dart';
 
@@ -74,12 +73,11 @@ class ProfileAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.accentSoft,
         shape: BoxShape.circle,
-        border: Border.all(color: palette.border, width: AppDimens.hairline),
       ),
       child: Center(
         child: Text(
           initials,
-          style: TextStyle(
+          style: context.text.label.copyWith(
             fontSize: size * 0.4,
             fontWeight: FontWeight.w700,
             color: palette.accent,
@@ -94,12 +92,8 @@ class ProfileAvatar extends StatelessWidget {
         : Container(
             width: size,
             height: size,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: palette.border,
-                width: AppDimens.hairline,
-              ),
             ),
             child: ClipOval(
               child: Image.network(

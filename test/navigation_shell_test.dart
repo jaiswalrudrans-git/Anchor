@@ -138,7 +138,10 @@ void main() {
         // Tap Expenses tab
         await tester.tap(find.text('Expenses'));
         await tester.pumpAndSettle();
-        expect(find.text('MONTHLY ALLOWANCE'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('monthly_ledger_view')),
+          findsOneWidget,
+        );
 
         // Tap Habits tab
         await tester.tap(find.text('Habits'));

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/constants/dimens.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../core/utils/date_utils.dart';
 import '../../core/utils/haptics.dart';
 import '../../core/utils/responsive.dart';
@@ -124,7 +125,7 @@ class _ExamCountdownTileState extends ConsumerState<ExamCountdownTile> {
     Widget leftBlockContent;
     if (_showAchievementMoment) {
       leftBlockContent = Icon(
-        Icons.check_circle,
+        AppIcons.circleCheck,
         size: widget.isCompact ? 28 : 36,
         color: palette.accent,
       );
@@ -275,8 +276,8 @@ class _ExamCountdownTileState extends ConsumerState<ExamCountdownTile> {
                 IconButton(
                   key: ValueKey('delete_exam_${widget.exam.id}'),
                   icon: Icon(
-                    Icons.delete_outline,
-                    size: 18,
+                    AppIcons.delete,
+                    size: AppIcons.size18,
                     color: palette.textSecondary,
                   ),
                   tooltip: 'Delete exam',

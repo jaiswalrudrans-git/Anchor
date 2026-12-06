@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/dimens.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../core/services/notification_service.dart';
 import '../../providers/notification_providers.dart';
 import 'notification_permission_sheet.dart';
@@ -50,8 +51,8 @@ class _NotificationHintBannerState
       child: Row(
         children: [
           Icon(
-            Icons.notifications_none_outlined,
-            size: 20,
+            AppIcons.bell,
+            size: AppIcons.size20,
             color: palette.accent,
           ),
           const SizedBox(width: 10),
@@ -95,7 +96,7 @@ class _NotificationHintBannerState
             ),
           ),
           IconButton(
-            icon: Icon(Icons.close, size: 16, color: palette.textMuted),
+            icon: Icon(AppIcons.close, size: 16, color: palette.textMuted),
             splashRadius: 16,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 24, minHeight: 24),

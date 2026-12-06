@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../core/constants/dimens.dart';
 import '../core/constants/theme.dart';
+import '../core/design/app_icons.dart';
+import '../core/design/shapes.dart';
 
 /// Polished error state widget.
 class ErrorState extends StatelessWidget {
@@ -32,36 +34,27 @@ class ErrorState extends StatelessWidget {
             Container(
               width: 56,
               height: 56,
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: palette.dangerSoft,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: palette.border,
-                  width: AppDimens.hairline,
-                ),
+                shape: AppShapes.tileShape,
               ),
-              child: Icon(Icons.error_outline, size: 28, color: palette.danger),
+              child: Icon(
+                AppIcons.warning,
+                size: AppIcons.size24,
+                color: palette.danger,
+              ),
             ),
             const SizedBox(height: AppDimens.space16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: palette.textPrimary,
-                letterSpacing: -0.2,
-              ),
+              style: context.text.headline,
             ),
             const SizedBox(height: AppDimens.space8),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: palette.textSecondary,
-                height: 1.4,
-              ),
+              style: context.text.body.copyWith(color: palette.textSecondary),
             ),
             if (onRetry != null) ...[
               const SizedBox(height: AppDimens.space20),

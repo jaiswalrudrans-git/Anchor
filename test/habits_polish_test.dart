@@ -172,7 +172,10 @@ void main() {
       expect(HabitIcons.allKeys.contains('water_drop'), isTrue);
 
       // Unknown key falls back to check_circle
-      expect(HabitIcons.getIcon('non_existent_key'), Icons.check_circle);
+      expect(
+        HabitIcons.getIcon('non_existent_key'),
+        HabitIcons.getIcon('check_circle'),
+      );
     });
 
     test(
@@ -341,11 +344,11 @@ void main() {
       expect(find.text('Choose Icon'), findsOneWidget);
 
       // Verify icons are present (e.g. menu_book)
-      expect(find.byIcon(Icons.menu_book), findsOneWidget);
-      expect(find.byIcon(Icons.fitness_center), findsOneWidget);
+      expect(find.byIcon(HabitIcons.getIcon('menu_book')), findsOneWidget);
+      expect(find.byIcon(HabitIcons.getIcon('fitness_center')), findsOneWidget);
 
       // Select menu_book icon
-      await tester.tap(find.byIcon(Icons.menu_book));
+      await tester.tap(find.byIcon(HabitIcons.getIcon('menu_book')));
       await tester.pumpAndSettle();
 
       // Enter title
@@ -358,7 +361,7 @@ void main() {
 
       // Sheet closed, habit created with menu_book icon
       expect(find.text('Night Reading'), findsWidgets);
-      expect(find.byIcon(Icons.menu_book), findsWidgets);
+      expect(find.byIcon(HabitIcons.getIcon('menu_book')), findsWidgets);
     });
   });
 

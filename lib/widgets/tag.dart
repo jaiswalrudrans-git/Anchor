@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../core/constants/dimens.dart';
 import '../core/constants/theme.dart';
+import '../core/design/shapes.dart';
 
-/// Small pill badge for categories, subjects, or status chips.
+/// Small tonal pill badge for categories, subjects, or status chips.
 class Tag extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -26,15 +26,17 @@ class Tag extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final fg = color ?? palette.textSecondary;
-    final bg = backgroundColor ?? palette.cardRaised;
-    final bd = borderColor ?? palette.border;
+    final bg = backgroundColor ?? palette.fill;
 
     final Widget pill = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: ShapeDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(AppDimens.radiusSm),
-        border: Border.all(color: bd, width: AppDimens.hairline),
+        shape: borderColor != null
+            ? StadiumBorder(
+                side: BorderSide(color: borderColor!, width: 1.0),
+              )
+            : AppShapes.chipShape,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -49,12 +51,7 @@ class Tag extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
-                color: fg,
-                height: 1.2,
-              ),
+              style: context.text.micro.copyWith(color: fg, height: 1.2),
             ),
           ),
         ],

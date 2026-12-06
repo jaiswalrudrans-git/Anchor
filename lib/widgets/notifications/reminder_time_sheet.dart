@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/dimens.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../core/utils/date_utils.dart';
 import '../responsive/adaptive_sheet.dart';
 
@@ -510,7 +511,7 @@ class TaskTimeChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.notifications_none_outlined,
+              AppIcons.bell,
               size: 12,
               color: hasTime ? palette.accent : palette.textSecondary,
             ),
@@ -529,7 +530,7 @@ class TaskTimeChip extends StatelessWidget {
                 key: const Key('task_time_chip_clear'),
                 onTap: onClear,
                 child: Icon(
-                  Icons.close,
+                  AppIcons.close,
                   size: 12,
                   color: palette.accent,
                 ),

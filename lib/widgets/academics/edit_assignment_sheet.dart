@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/constants/dimens.dart';
 import '../../core/constants/theme.dart';
+import '../../core/design/app_icons.dart';
 import '../../core/utils/date_utils.dart';
 import '../../models/academic_item.dart';
 import '../../providers/academics_providers.dart';
@@ -132,7 +133,7 @@ class _EditAssignmentSheetState extends ConsumerState<EditAssignmentSheet> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.close, size: 20),
+                icon: const Icon(AppIcons.close, size: AppIcons.size20),
                 onPressed: () => Navigator.of(context).pop(),
                 splashRadius: 18,
               ),
@@ -238,7 +239,7 @@ class _EditAssignmentSheetState extends ConsumerState<EditAssignmentSheet> {
               child: Row(
                 children: [
                   Icon(
-                    Icons.calendar_today_outlined,
+                    AppIcons.calendar,
                     size: 16,
                     color: palette.textSecondary,
                   ),

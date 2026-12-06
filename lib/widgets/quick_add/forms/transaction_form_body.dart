@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/constants/categories.dart';
 import '../../../core/constants/dimens.dart';
 import '../../../core/constants/theme.dart';
+import '../../../core/design/app_icons.dart';
 import '../../../core/utils/category_guesser.dart';
 import '../../../core/utils/date_utils.dart';
 import '../../../core/utils/expense_utils.dart';
@@ -782,7 +783,7 @@ class _TransactionFormBodyState extends ConsumerState<TransactionFormBody> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.calendar_today_outlined,
+                      AppIcons.calendar,
                       size: 14,
                       color: palette.textSecondary,
                     ),
@@ -923,7 +924,7 @@ class _TransactionFormBodyState extends ConsumerState<TransactionFormBody> {
           children: [
             Icon(
               goal.isGeneral
-                  ? Icons.savings_outlined
+                  ? AppIcons.savings
                   : getGoalIconData(goal.iconKey),
               size: 14,
               color: isSelected ? palette.onSelected : palette.textSecondary,

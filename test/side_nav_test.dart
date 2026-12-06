@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:anchor/core/constants/theme.dart';
+import 'package:anchor/core/design/app_icons.dart';
 import 'package:anchor/screens/main_shell.dart';
 import 'package:anchor/widgets/navigation/floating_dock.dart';
 import 'package:anchor/widgets/navigation/side_nav.dart';
@@ -145,7 +146,7 @@ void main() {
 
       final iconFinder = find.descendant(
         of: homeItemFinder,
-        matching: find.byIcon(Icons.check_box),
+        matching: find.byIcon(AppIcons.navHomeSelected),
       );
       final labelFinder = find.descendant(
         of: homeItemFinder,

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:anchor/core/constants/dimens.dart';
 import 'package:anchor/core/constants/theme.dart';
+import 'package:anchor/core/design/app_icons.dart';
 import 'package:anchor/widgets/layout/app_page_header.dart';
 import 'package:anchor/widgets/profile/profile_avatar.dart';
 import 'package:anchor/widgets/profile/profile_menu.dart';
@@ -68,7 +69,7 @@ void main() {
                     ? [
                         AppHeaderAction(
                           buttonKey: const Key('add_habit_button'),
-                          icon: Icons.add,
+                          icon: AppIcons.add,
                           label: 'New Habit',
                           onPressed: () {},
                         ),
@@ -106,7 +107,7 @@ void main() {
 
               // 2. Find header elements
               final avatarFinder = find.byType(ProfileAvatar);
-              final refreshFinder = find.byIcon(Icons.refresh);
+              final refreshFinder = find.byIcon(AppIcons.refresh);
               final titleFinder = find.text(tab);
               final cardFinder = find.byKey(const Key('reference_content_card'));
 
@@ -181,7 +182,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        homeRefreshRect = tester.getRect(find.byIcon(Icons.refresh));
+        homeRefreshRect = tester.getRect(find.byIcon(AppIcons.refresh));
         homeAvatarRect = tester.getRect(find.byType(ProfileAvatar));
 
         // Test Academics
@@ -194,7 +195,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final academicsRefreshRect = tester.getRect(find.byIcon(Icons.refresh));
+        final academicsRefreshRect = tester.getRect(find.byIcon(AppIcons.refresh));
         final academicsAvatarRect = tester.getRect(find.byType(ProfileAvatar));
 
         expect(academicsRefreshRect, equals(homeRefreshRect));
@@ -210,7 +211,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final expensesRefreshRect = tester.getRect(find.byIcon(Icons.refresh));
+        final expensesRefreshRect = tester.getRect(find.byIcon(AppIcons.refresh));
         final expensesAvatarRect = tester.getRect(find.byType(ProfileAvatar));
 
         expect(expensesRefreshRect, equals(homeRefreshRect));
@@ -224,7 +225,7 @@ void main() {
               actions: [
                 AppHeaderAction(
                   buttonKey: const Key('add_habit_button'),
-                  icon: Icons.add,
+                  icon: AppIcons.add,
                   label: 'New Habit',
                   onPressed: () {},
                 ),
@@ -234,7 +235,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final habitsRefreshRect = tester.getRect(find.byIcon(Icons.refresh));
+        final habitsRefreshRect = tester.getRect(find.byIcon(AppIcons.refresh));
         final habitsAvatarRect = tester.getRect(find.byType(ProfileAvatar));
         final habitActionRect = tester.getRect(find.byKey(const Key('add_habit_button')));
 
@@ -264,7 +265,7 @@ void main() {
               actions: [
                 AppHeaderAction(
                   buttonKey: const Key('add_habit_button'),
-                  icon: Icons.add,
+                  icon: AppIcons.add,
                   label: 'New Habit',
                   onPressed: () {},
                 ),
@@ -279,7 +280,7 @@ void main() {
         // "New Habit" label text is collapsed away into an icon-only button
         expect(find.text('New Habit'), findsNothing);
         // Plus icon is visible and tappable
-        expect(find.byIcon(Icons.add), findsOneWidget);
+        expect(find.byIcon(AppIcons.add), findsOneWidget);
         expect(find.byKey(const Key('add_habit_button')), findsOneWidget);
       },
     );
@@ -299,7 +300,7 @@ void main() {
               actions: [
                 AppHeaderAction(
                   buttonKey: const Key('add_habit_button'),
-                  icon: Icons.add,
+                  icon: AppIcons.add,
                   label: 'New Habit',
                   onPressed: () {},
                 ),
@@ -312,7 +313,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('New Habit'), findsOneWidget);
-        expect(find.byIcon(Icons.add), findsOneWidget);
+        expect(find.byIcon(AppIcons.add), findsOneWidget);
       },
     );
 
@@ -332,7 +333,7 @@ void main() {
               actions: [
                 AppHeaderAction(
                   buttonKey: const Key('add_habit_button'),
-                  icon: Icons.add,
+                  icon: AppIcons.add,
                   label: 'New Habit',
                   onPressed: () {},
                 ),
@@ -345,7 +346,7 @@ void main() {
 
         expect(tester.takeException(), isNull);
         final avatarRect = tester.getRect(find.byType(ProfileAvatar));
-        final refreshRect = tester.getRect(find.byIcon(Icons.refresh));
+        final refreshRect = tester.getRect(find.byIcon(AppIcons.refresh));
 
         // Refresh and avatar remain pinned to the right edge with proper gap
         expect(avatarRect.right, closeTo(360 - 16, 0.5));
@@ -397,7 +398,7 @@ void main() {
 
           final avatarRect = tester.getRect(find.byType(ProfileAvatar));
           final cardRect = tester.getRect(find.byKey(const Key('content_card')));
-          final refreshRect = tester.getRect(find.byIcon(Icons.refresh));
+          final refreshRect = tester.getRect(find.byIcon(AppIcons.refresh));
 
           expect(avatarRect.right, closeTo(cardRect.right, 0.5));
           expect(avatarRect.left - refreshRect.right, closeTo(8.0, 0.5));
@@ -460,7 +461,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Tap refresh button
-        await tester.tap(find.byIcon(Icons.refresh));
+        await tester.tap(find.byIcon(AppIcons.refresh));
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(refreshCalled, isTrue);
@@ -521,7 +522,7 @@ void main() {
               actions: [
                 AppHeaderAction(
                   buttonKey: const Key('add_habit_button'),
-                  icon: Icons.add,
+                  icon: AppIcons.add,
                   label: 'New Habit',
                   onPressed: () {},
                 ),
@@ -556,7 +557,7 @@ void main() {
               actions: [
                 AppHeaderAction(
                   buttonKey: const Key('add_habit_button'),
-                  icon: Icons.add,
+                  icon: AppIcons.add,
                   label: 'New Habit',
                   onPressed: () {},
                 ),
@@ -591,7 +592,7 @@ void main() {
               actions: [
                 AppHeaderAction(
                   buttonKey: const Key('add_habit_button'),
-                  icon: Icons.add,
+                  icon: AppIcons.add,
                   label: 'New Habit',
                   onPressed: () {},
                 ),
@@ -626,7 +627,7 @@ void main() {
               actions: [
                 AppHeaderAction(
                   buttonKey: const Key('add_habit_button'),
-                  icon: Icons.add,
+                  icon: AppIcons.add,
                   label: 'New Habit',
                   onPressed: () {},
                 ),

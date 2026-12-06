@@ -1,6 +1,44 @@
 # Anchor App - Project Progress Log
 
-## Current Status: Phase 12 — Notifications V2 (Separate Timing, Snooze RemoteInput, 400-Alarm Budget) Complete
+## Current Status: UI Stage 1 — App Chrome Complete
+
+### UI Stage 1: App Chrome (Large Titles, Dock, Sidebar, Quick Add, Profile Menu)
+
+- **Large Collapsing Titles (`lib/widgets/layout/large_title_header.dart`, `lib/widgets/layout/app_page_header.dart`)**:
+  - Built sliver `LargeTitleHeader` for phone viewports (`< 600` dp) with a pinned 56 dp slim top row, identical right-aligned action slots (`[page actions, refresh, avatar]`), `display`-style large title + optional `caption` subtitle, and ~48 dp collapse with `Springs.snappy` drag-end snap and collapse-only bottom hairline.
+  - Mounted `LargeTitleHeader` on phone and restyled slim `AppPageHeader` (Manrope, `bg` fill, hairline bottom only when scrolled) on `>= 600` dp across `HomeScreen` (greeting moved into header on phone, kept in body on `>= 600` dp), `AcademicsScreen`, `ExpensesScreen`, and `HabitsScreen`.
+- **Floating Dock & Quick Add (`lib/widgets/navigation/floating_dock.dart`, `lib/widgets/navigation/quick_add_button.dart`)**:
+  - Refined `FloatingDock` to 64 dp pill on borderless `cardRaised` (`shadowPop` in light, tonal in dark), Lucide 22 dp icons, `micro` w600 labels, 52 dp `accentSoft` bubble with 1 px 30% accent edge, 5 dp notch gap, `Springs.gentle` glide, `Springs.snappy` pop, `Haptics.selection()`, and reduced-motion instant swap.
+  - Refined `QuickAddButton` to 56 dp accent circle with light-only soft accent shadow, Lucide `+` with `Springs.snappy` 45° rotation on open, and full-width accent pill with `Ctrl N` in `micro` on expanded sidebar.
+- **Sidebar, Rail, Profile Menu & Shell Transitions (`lib/widgets/navigation/side_nav.dart`, `lib/widgets/profile/profile_menu.dart`, `lib/screens/main_shell.dart`)**:
+  - Restyled `SideNav` (`card` surface with 1 px right hairline, no footer divider, Manrope 600 wordmark, 44 dp squircle nav rows with `Springs.snappy` sliding highlight, `caption` version, `micro` rail labels) and `ProfileMenu` (`cardRaised` surface, `Springs.snappy` sliding-thumb segmented controls for Appearance & Animations, 36 dp accent swatches with 2 px `textPrimary` ring, destructive tonal Sign out row).
+  - Updated `MainShell` with Lucide nav icons, 200 ms state-preserving cross-fade-through (`_FadeThroughIndexedStack`), and floating snackbar clearance above the phone dock.
+- **Chrome Verification & Goldens (`test/stage1_chrome_test.dart`, `test/app_page_header_test.dart`, `test/side_nav_test.dart`)**:
+  - Verified collapse math at scroll 0/24/48/120, cross-tab action x-alignment, overflow-free `textScale 1.3` across `320x568`/`360x640`/`412x915`/`844x390`, single greeting on phone, profile menu from all 4 tabs, updated 4 header goldens, and added dock + sidebar/rail goldens.
+
+---
+
+### UI Stage 0: Design Foundation (Typography, Palette, Surfaces, Shapes, Icons, Motion, Shared Widgets)
+
+- **Typography (`Manrope` offline, `lib/core/constants/theme.dart`, `lib/widgets/typography/hero_number.dart`)**:
+  - Bundled `Manrope` static TTF weights (300, 400, 500, 600, 700) + `OFL-Manrope.txt` in `assets/fonts/`; removed `Inter` font files and references.
+  - Added `AppTextTokens` (`context.text.*`: `hero`, `display`, `title`, `headline`, `body`, `bodyStrong`, `label`, `caption`, `micro`).
+  - Built `HeroNumber` (`.countUp` supported) with light hero numerals, baseline-aligned bold units (and `₹` prefix at 55% w600), `FittedBox(scaleDown)`, and 1.3 max text scale clamp.
+- **Color Palette & Accents (`lib/core/constants/theme.dart`)**:
+  - Warm off-white light neutrals (`#F6F4F1`, `#FFFFFF`, `#EEEBE6`) blended 3% with active accent; deep warm charcoal dark neutrals (`#131211`, `#1C1B19`, `#252320`, `#2C2A27`) blended 4% with active accent.
+  - Refined all 7 `AppAccent` hues (Iris, Jade, Ember, Saffron, Rose, Lagoon, Plum) and softened the 11 data colors (`dataSpent`, `dataLeft`, `dataCaution`, 6 category colors, `dataGoal`, `dataCredit`) while maintaining contrast.
+- **Shapes & Surfaces (`lib/core/design/shapes.dart`, `lib/widgets/app_card.dart`)**:
+  - `AppShapes.squircle(r)` backed by Flutter 3.47 `RoundedSuperellipseBorder` (`card` 24, `tonal` 20, `sheet`/`dialog` 28, `tile`/`input` 16, `thumb`/`snackbar` 14, `chip`/`button` stadium).
+  - Rewrote `AppCard` as borderless squircle surfaces with `standard` (`shadowSoft` light / tonal dark), `.tonal` (`fill`, no shadow), and `.raised` (`cardRaised`, `shadowPop` light).
+- **Icons (`lib/core/design/app_icons.dart`)**:
+  - Added `lucide_icons_flutter` and centralized `AppIcons` (~1.5 px stroke via `LucideIcons300`, 2.0 px selected nav via `LucideIcons`), preserving all 24 DB habit keys and expense/goal keys via `AppIcons.byKey(...)`. Converted all `lib/widgets/` and `lib/core/` usages away from `Icons.`.
+- **Motion & Haptics (`lib/core/constants/motion.dart`, `lib/core/utils/haptics.dart`)**:
+  - Added `Springs` (`gentle`, `snappy`, `bouncy` for Habits only), `SpringCurve`, `SpringBuilder`, `Motion.animateSpring`, and `Haptics.selection()`. Reduced motion swaps springs for 160 ms linear fades.
+- **Shared Widgets & Documentation (`DESIGN_SYSTEM.md`)**:
+  - Restyled `AppCard`, `Tag`, `StatChip`, `EmptyState`, `ErrorState`, `SkeletonBox`, `AnimatedCheckbox` (circular 22 dp), `AnimatedProgressBar` (6 px pill), `PressableScale`, `showAdaptiveSheet`, `ProfileAvatar`, and `ThemeData` component themes with unchanged public APIs.
+  - Created `DESIGN_SYSTEM.md` as the single source of truth for subsequent UI stages.
+
+---
 
 ### Phase 12: Notifications V2 — Separate Timing & Per-Item Reminders
 

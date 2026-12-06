@@ -17,6 +17,12 @@ class Haptics {
     }
   }
 
+  static Future<void> selection() async {
+    if (_isAndroid) {
+      await HapticFeedback.selectionClick();
+    }
+  }
+
   static Future<void> light() async {
     if (_isAndroid) {
       await HapticFeedback.lightImpact();
